@@ -108,7 +108,7 @@ class ClasificadorTest {
         val sale = lado(banco, "Transferiste $65.000 desde tu cuenta *0000")
         assertNull(Clasificador.pareja(sale, lado(nequi, "Recibiste $64.000 de Ana")))
         assertNull(Clasificador.pareja(sale, lado(nequi, "Recibiste $65.000 de Ana", 3_600_000)))
-        assertNull(Clasificador.pareja(sale, lado(banco, "Recibiste $65.000 de Ana")))
+        assertNull(Clasificador.pareja(sale, lado(banco, "Recibiste $65.000 de Ana", 120_000)))
         assertNull(Clasificador.pareja(lado(banco, "Compraste $65.000 en TIENDA"), lado(nequi, "Recibiste $65.000 de Ana")))
     }
 
@@ -121,6 +121,20 @@ class ClasificadorTest {
 
     @Test fun bolsilloEsPropio() {
         assertEquals(TRANSFERENCIA_PROPIA, Clasificador.clasificar(nequi, "Nequi", "Guardaste $20.000 en tu bolsillo").tipo)
+    }
+
+    @Test fun valorSinSignoDePesos() {
+        val r = Clasificador.clasificar(nequi, "Envío", "ANA PEREZ te envió 45000, ¡lo mejor!")
+        assertEquals(45000L, r.monto); assertEquals(INGRESO, r.tipo)
+        assertEquals(12500L, Clasificador.extraerMonto("Recibiste 12.500 de Ana"))
+        assertNull(Clasificador.extraerMonto("Recibiste 500 puntos"))
+        assertNull(Clasificador.extraerMonto("Ana te envió un mensaje al 3001234567"))
+    }
+
+    @Test fun salidaYEntradaEnLaMismaApp() {
+        val sale = lado(nequi, "Enviaste 45000 a mi otra cuenta")
+        val entra = lado(nequi, "ANA PEREZ te envió 45000", 30_000)
+        assertEquals(Clasificador.Pareja.ENTRE_BANCOS, Clasificador.pareja(sale, entra))
     }
 
     @Test fun soloBancosYBilletera() {

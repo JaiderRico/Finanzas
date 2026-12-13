@@ -25,6 +25,7 @@ object Clasificador {
     const val PAQUETE_BANCOLOMBIA = "co.com.bancolombia.personas.superapp"
     const val MOTIVO_ENTRE_BANCOS = "Pasó de un banco tuyo a otro"
     private const val VENTANA_ENTRE_BANCOS = 10 * 60_000L
+    private const val VENTANA_MISMA_APP = 60_000L
 
     fun paquetePermitido(paquete: String): Boolean =
         paquete == PAQUETE_WALLET || paquete == PAQUETE_NEQUI || paquete == PAQUETE_BANCOLOMBIA ||
@@ -35,21 +36,24 @@ object Clasificador {
 
     enum class Pareja { ENTRE_BANCOS, PAGO_REPETIDO }
 
-    private val VERBO_SALIDA = Regex("enviaste|transferiste|pagaste|transferencia (enviada|exitosa|realizada)|envio exitoso")
+    private val VERBO_SALIDA = Regex("enviaste|transferiste|pagaste|transferencia (enviada|exitosa|realizada)|envio exitoso|enviamos tu")
     private val MENCIONA_NU = Regex("\\bnu\\b")
 
     private fun esNu(paquete: String) = paquete.startsWith("com.nu.")
 
     /**
-     * Dos avisos de bancos distintos por el mismo valor y casi a la vez: plata que salió de uno y
-     * entró a otro, o un pago de la tarjeta Nu que también avisó el banco desde el que se pagó.
+     * Dos avisos por el mismo valor y casi a la vez: plata que salió de una cuenta y entró a otra
+     * (entre bancos hasta 10 min; si avisa la misma app, hasta 1 min), o un pago de la tarjeta Nu
+     * que también avisó el banco desde el que se pagó.
      */
     fun pareja(a: Lado, b: Lado): Pareja? {
-        if (a.paquete == b.paquete || a.paquete == PAQUETE_WALLET || b.paquete == PAQUETE_WALLET) return null
-        if (a.monto == null || a.monto != b.monto || kotlin.math.abs(a.fecha - b.fecha) > VENTANA_ENTRE_BANCOS) return null
+        if (a.paquete == PAQUETE_WALLET || b.paquete == PAQUETE_WALLET) return null
+        val mismaApp = a.paquete == b.paquete
+        val ventana = if (mismaApp) VENTANA_MISMA_APP else VENTANA_ENTRE_BANCOS
+        if (a.monto == null || a.monto != b.monto || kotlin.math.abs(a.fecha - b.fecha) > ventana) return null
 
         val (nu, otro) = if (esNu(a.paquete)) a to b else b to a
-        if (esNu(nu.paquete) && nu.tipo == PAGO_TARJETA) {
+        if (!mismaApp && esNu(nu.paquete) && nu.tipo == PAGO_TARJETA) {
             val t = normalizar(otro.texto)
             if (otro.tipo == PAGO_TARJETA || (VERBO_SALIDA.containsMatchIn(t) && MENCIONA_NU.containsMatchIn(t)))
                 return Pareja.PAGO_REPETIDO
@@ -80,10 +84,18 @@ object Clasificador {
         RegexOption.IGNORE_CASE
     )
 
+    // Algunos avisos traen el valor pelado ("te envió 30000"): solo se acepta justo después de un verbo de plata.
+    private val MONTO_SIN_SIGNO = Regex(
+        "\\b(?:te envi[oó]|te transfiri[oó]|te consign[oó]|te lleg(?:[oó]|aron)|te enviaron|recibiste|enviaste|transferiste|pagaste|compraste)" +
+            "\\s+(\\d{1,3}(?:[.,]\\d{3})+|\\d{3,9})(?![\\d]|[.,]\\d|\\s*(?:puntos|millas|estrellas|mensajes))",
+        RegexOption.IGNORE_CASE
+    )
+
     /** Primer valor en pesos que aparece en el texto. Acepta 25.000, 25,000.00 y 1.234.567,89. */
     fun extraerMonto(texto: String): Long? {
-        val m = MONTO.find(texto.replace(' ', ' ').replace(' ', ' ')) ?: return null
-        val crudo = m.groupValues[1].ifEmpty { m.groupValues[2] }.trimEnd('.', ',')
+        val limpio = texto.replace('\u00a0', ' ').replace('\u202f', ' ')
+        val m = MONTO.find(limpio) ?: MONTO_SIN_SIGNO.find(limpio) ?: return null
+        val crudo = m.groupValues.drop(1).first { it.isNotEmpty() }.trimEnd('.', ',')
         val grupos = crudo.split('.', ',')
         if (grupos.size == 1) return crudo.toLongOrNull()
         val mezcla = crudo.contains('.') && crudo.contains(',')

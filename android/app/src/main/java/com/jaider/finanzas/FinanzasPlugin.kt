@@ -31,6 +31,8 @@ class FinanzasPlugin : Plugin() {
 
     override fun load() {
         Registro.alCambiar = { notifyListeners("cambio", JSObject()) }
+        val version = context.packageManager.getPackageInfo(context.packageName, 0).versionName ?: "0"
+        base.reclasificarSiCambio(version)
     }
 
     override fun handleOnResume() {

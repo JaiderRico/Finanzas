@@ -131,11 +131,18 @@ class BaseDatos private constructor(context: Context) : SQLiteOpenHelper(context
         }
     }
 
+    /** Tras actualizar la app, relee una vez los avisos guardados con las reglas nuevas. */
+    fun reclasificarSiCambio(version: String) {
+        if (ajuste("version_reglas") == version) return
+        reclasificar()
+        guardarAjuste("version_reglas", version)
+    }
+
     /** Vuelve a clasificar lo que no has corregido a mano (p. ej. al cambiar tus cuentas). */
     fun reclasificar() {
         val cuentas = cuentasPropias()
         val db = writableDatabase
-        db.rawQuery("SELECT id, paquete, titulo, texto FROM movimientos WHERE corregido=0", null).use {
+        db.rawQuery("SELECT id, paquete, titulo, texto FROM movimientos WHERE corregido=0 AND duplicado_de IS NULL", null).use {
             while (it.moveToNext()) {
                 val r = Clasificador.clasificar(it.getString(1), it.getString(2), it.getString(3), cuentas)
                 val v = ContentValues().apply {
