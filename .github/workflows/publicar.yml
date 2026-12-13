@@ -1,0 +1,118 @@
+# Compila, prueba, firma y publica el APK en Releases.
+# La llave sale de los secretos KEYSTORE_BASE64, KEYSTORE_PASSWORD, KEY_ALIAS y KEY_PASSWORD.
+name: Publicar APK
+
+on:
+  push:
+    branches: [main, 'etapa-*']
+    paths: ['android/**', 'www/**', 'herramientas/**', 'package*.json', 'capacitor.config.json', 'version.txt', 'notas.md', '.github/workflows/publicar.yml']
+  workflow_dispatch:
+    inputs:
+      solo_probar:
+        description: 'Compilar, firmar y probar sin publicar'
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: publicar-apk
+  cancel-in-progress: false
+
+env:
+  CERT_SHA1: d15336db9afe3a0109dce2ea63a95b6f49388c38
+
+jobs:
+  compilar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 21, cache: gradle }
+
+      - name: Preparar el proyecto
+        run: |
+          npm ci
+          npx cap sync android
+          echo "VERSION=$(tr -d '[:space:]' < version.txt)" >> "$GITHUB_ENV"
+
+      - name: Pruebas y compilación
+        working-directory: android
+        run: ./gradlew --no-daemon testReleaseUnitTest assembleRelease
+
+      - name: Firmar y comprobar la huella
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          for v in KEYSTORE_BASE64 KEYSTORE_PASSWORD KEY_ALIAS KEY_PASSWORD; do
+            [ -n "${!v:-}" ] || { echo "::error::Falta el secreto $v"; exit 1; }
+          done
+          BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          JKS="$RUNNER_TEMP/firma.jks"; trap 'rm -f "$JKS"' EXIT
+          (umask 077; printf '%s' "$KEYSTORE_BASE64" | base64 -d > "$JKS")
+          mkdir -p salida
+          "$BT/zipalign" -f -p 4 android/app/build/outputs/apk/release/app-release-unsigned.apk salida/alineado.apk
+          "$BT/apksigner" sign --ks "$JKS" --ks-key-alias "$KEY_ALIAS" \
+            --ks-pass env:KEYSTORE_PASSWORD --key-pass env:KEY_PASSWORD \
+            --v4-signing-enabled false --out "salida/Finanzas_v$VERSION.apk" salida/alineado.apk
+          rm salida/alineado.apk
+          "$BT/apksigner" verify --print-certs "salida/Finanzas_v$VERSION.apk" | tee cert.txt
+          grep -qi "SHA-1 digest: $CERT_SHA1" cert.txt || { echo "::error::La SHA-1 del APK no es la esperada"; exit 1; }
+
+      - uses: actions/upload-artifact@v4
+        with: { name: apk, path: salida/*.apk }
+
+  probar:
+    needs: compilar
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: apk, path: salida }
+      - name: Activar KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Arrancar la app en un emulador
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          arch: x86_64
+          script: bash herramientas/prueba_emulador.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: prueba, path: prueba/ }
+
+  publicar:
+    needs: [compilar, probar]
+    if: ${{ !(github.event_name == 'workflow_dispatch' && inputs.solo_probar) }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: apk, path: salida }
+      - name: Crear o actualizar el Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          VERSION=$(tr -d '[:space:]' < version.txt); TAG="v$VERSION"
+          APK="salida/Finanzas_v$VERSION.apk"
+          cp "$APK" salida/Finanzas.apk
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "$APK" salida/Finanzas.apk --clobber
+            gh release edit "$TAG" --latest --notes-file notas.md
+          else
+            gh release create "$TAG" "$APK" salida/Finanzas.apk --target "$GITHUB_SHA" \
+              --title "Finanzas $VERSION" --notes-file notas.md --latest
+          fi

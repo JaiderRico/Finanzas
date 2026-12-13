@@ -1,0 +1,157 @@
+package com.jaider.finanzas
+
+import android.Manifest
+import android.app.NotificationManager
+import android.content.ContentValues
+import android.content.Intent
+import android.net.Uri
+import android.os.Build
+import android.os.PowerManager
+import android.provider.Settings
+import androidx.core.app.NotificationManagerCompat
+import com.getcapacitor.JSObject
+import com.getcapacitor.PermissionState
+import com.getcapacitor.Plugin
+import com.getcapacitor.PluginCall
+import com.getcapacitor.PluginMethod
+import com.getcapacitor.annotation.CapacitorPlugin
+import com.getcapacitor.annotation.Permission
+import com.getcapacitor.annotation.PermissionCallback
+
+@CapacitorPlugin(
+    name = "Finanzas",
+    permissions = [Permission(alias = "avisos", strings = [Manifest.permission.POST_NOTIFICATIONS])]
+)
+class FinanzasPlugin : Plugin() {
+
+    private val base get() = BaseDatos.de(context)
+
+    override fun load() {
+        Registro.alCambiar = { notifyListeners("cambio", JSObject()) }
+    }
+
+    override fun handleOnResume() {
+        super.handleOnResume()
+        VigiaService.arrancar(context)
+        val lector = LectorService.conectado
+        if (lector != null) lector.leerActivas() else LectorService.pedirReconexion(context)
+    }
+
+    @PluginMethod
+    fun estado(call: PluginCall) {
+        val energia = context.getSystemService(PowerManager::class.java)
+        call.resolve(JSObject().apply {
+            put("acceso", NotificationManagerCompat.getEnabledListenerPackages(context).contains(context.packageName))
+            put("conectado", LectorService.conectado != null)
+            put("bateria", energia.isIgnoringBatteryOptimizations(context.packageName))
+            put("avisos", context.getSystemService(NotificationManager::class.java).areNotificationsEnabled())
+            put("servicio", VigiaService.activo)
+            put("android", Build.VERSION.SDK_INT)
+            put("fabricante", Build.MANUFACTURER)
+            put("version", context.packageManager.getPackageInfo(context.packageName, 0).versionName)
+        })
+    }
+
+    private fun abrir(call: PluginCall, intent: Intent) {
+        try {
+            activity.startActivity(intent)
+            call.resolve()
+        } catch (e: Exception) {
+            call.reject("No se pudo abrir esa pantalla en este celular", e)
+        }
+    }
+
+    private fun miPaquete() = Uri.parse("package:${context.packageName}")
+
+    @PluginMethod
+    fun abrirAcceso(call: PluginCall) = abrir(call, Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
+
+    @PluginMethod
+    fun abrirInfoApp(call: PluginCall) = abrir(call, Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, miPaquete()))
+
+    @PluginMethod
+    fun pedirBateria(call: PluginCall) =
+        abrir(call, Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, miPaquete()))
+
+    @PluginMethod
+    fun pedirAvisos(call: PluginCall) {
+        if (Build.VERSION.SDK_INT >= 33 && getPermissionState("avisos") != PermissionState.GRANTED) {
+            requestPermissionForAlias("avisos", call, "avisosListo")
+        } else {
+            abrir(call, Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName))
+        }
+    }
+
+    @PermissionCallback
+    private fun avisosListo(call: PluginCall) {
+        VigiaService.arrancar(context)
+        call.resolve()
+    }
+
+    @PluginMethod
+    fun movimientos(call: PluginCall) {
+        val desde = call.data.optLong("desde", 0)
+        val hasta = call.data.optLong("hasta", Long.MAX_VALUE)
+        call.resolve(JSObject().apply {
+            put("lista", base.listar(desde, hasta))
+            put("porRevisar", base.porRevisar())
+        })
+    }
+
+    @PluginMethod
+    fun corregir(call: PluginCall) {
+        val id = call.data.optLong("id", -1)
+        val tipo = call.getString("tipo")
+        if (id < 0 || tipo !in Clasificador.TIPOS) return call.reject("Datos incompletos")
+        val v = ContentValues().apply {
+            put("tipo", tipo)
+            put("comercio", call.getString("comercio")?.ifBlank { null })
+            put("nota", call.getString("nota")?.ifBlank { null })
+            if (call.data.has("monto") && !call.data.isNull("monto")) put("monto", call.data.getLong("monto"))
+            else putNull("monto")
+            put("revisar", 0)
+            put("corregido", 1)
+            if (call.getBoolean("noDuplicado", false) == true) putNull("duplicado_de")
+        }
+        base.writableDatabase.update("movimientos", v, "id=?", arrayOf(id.toString()))
+        call.resolve()
+    }
+
+    @PluginMethod
+    fun borrar(call: PluginCall) {
+        val id = call.data.optLong("id", -1).toString()
+        val db = base.writableDatabase
+        db.execSQL("UPDATE movimientos SET duplicado_de=NULL WHERE duplicado_de=?", arrayOf(id))
+        db.delete("movimientos", "id=?", arrayOf(id))
+        call.resolve()
+    }
+
+    @PluginMethod
+    fun simular(call: PluginCall) {
+        val paquete = call.getString("paquete") ?: return call.reject("Falta la app")
+        val titulo = call.getString("titulo") ?: ""
+        val texto = call.getString("texto") ?: ""
+        if (!Clasificador.paquetePermitido(paquete)) return call.reject("App no permitida")
+        val ahora = System.currentTimeMillis()
+        val guardado = Registro.guardar(context, paquete, "prueba", titulo, texto, ahora, prueba = true)
+        call.resolve(JSObject().put("guardado", guardado))
+    }
+
+    @PluginMethod
+    fun borrarPruebas(call: PluginCall) {
+        base.writableDatabase.delete("movimientos", "prueba=1", null)
+        call.resolve()
+    }
+
+    @PluginMethod
+    fun leerAjustes(call: PluginCall) {
+        call.resolve(JSObject().put("cuentasPropias", base.ajuste("cuentas_propias") ?: ""))
+    }
+
+    @PluginMethod
+    fun guardarAjustes(call: PluginCall) {
+        base.guardarAjuste("cuentas_propias", call.getString("cuentasPropias") ?: "")
+        base.reclasificar()
+        call.resolve()
+    }
+}

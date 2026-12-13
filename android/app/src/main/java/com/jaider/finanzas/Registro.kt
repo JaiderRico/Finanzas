@@ -1,0 +1,71 @@
+package com.jaider.finanzas
+
+import android.content.ContentValues
+import android.content.Context
+import java.security.MessageDigest
+
+/** Guarda un aviso: descarta repetidos, lo clasifica y enlaza el doble aviso Nu + Billetera. */
+object Registro {
+    private const val VENTANA_REPETIDO = 60_000L
+    private const val VENTANA_DOS_APPS = 3 * 60_000L
+
+    @Volatile
+    var alCambiar: (() -> Unit)? = null
+
+    @Synchronized
+    fun guardar(
+        context: Context, paquete: String, clave: String, titulo: String, texto: String,
+        fecha: Long, prueba: Boolean = false
+    ): Boolean {
+        val base = BaseDatos.de(context)
+        val db = base.writableDatabase
+        val huella = sha256("$paquete|$clave|$fecha|$titulo|$texto")
+
+        // Android vuelve a publicar avisos ya leídos (reconexión, actualización del mismo aviso).
+        db.rawQuery(
+            "SELECT 1 FROM movimientos WHERE huella=? OR (paquete=? AND titulo=? AND texto=? AND ABS(fecha-?)<?)",
+            arrayOf(huella, paquete, titulo, texto, fecha.toString(), VENTANA_REPETIDO.toString())
+        ).use { if (it.moveToFirst()) return false }
+
+        val r = Clasificador.clasificar(paquete, titulo, texto, base.cuentasPropias())
+
+        // Una compra con Billetera usando Nu genera dos avisos: se cuenta solo una vez.
+        var original: Long? = null
+        if (r.monto != null && (r.tipo == Clasificador.COMPRA)) {
+            val esWallet = paquete == Clasificador.PAQUETE_WALLET
+            val otraApp = if (esWallet) "paquete<>?" else "paquete=?"
+            db.rawQuery(
+                """SELECT id, comercio FROM movimientos m WHERE $otraApp AND monto=? AND tipo='compra'
+                   AND duplicado_de IS NULL AND prueba=? AND ABS(fecha-?)<?
+                   AND NOT EXISTS(SELECT 1 FROM movimientos d WHERE d.duplicado_de=m.id)
+                   ORDER BY ABS(fecha-?) LIMIT 1""",
+                arrayOf(
+                    Clasificador.PAQUETE_WALLET, r.monto.toString(), if (prueba) "1" else "0",
+                    fecha.toString(), VENTANA_DOS_APPS.toString(), fecha.toString()
+                )
+            ).use {
+                if (it.moveToFirst()) {
+                    original = it.getLong(0)
+                    if (it.isNull(1) && r.comercio != null) {
+                        val v = ContentValues().apply { put("comercio", r.comercio) }
+                        db.update("movimientos", v, "id=?", arrayOf(original.toString()))
+                    }
+                }
+            }
+        }
+
+        val v = ContentValues().apply {
+            put("paquete", paquete); put("titulo", titulo); put("texto", texto); put("fecha", fecha)
+            put("monto", r.monto); put("tipo", r.tipo); put("comercio", r.comercio)
+            put("revisar", if (r.revisar && original == null) 1 else 0)
+            put("motivo", if (original != null) "Mismo pago avisado por otra app" else r.motivo)
+            put("prueba", if (prueba) 1 else 0); put("duplicado_de", original); put("huella", huella)
+        }
+        val ok = db.insert("movimientos", null, v) != -1L
+        if (ok) alCambiar?.invoke()
+        return ok
+    }
+
+    private fun sha256(s: String): String =
+        MessageDigest.getInstance("SHA-256").digest(s.toByteArray()).joinToString("") { "%02x".format(it) }
+}

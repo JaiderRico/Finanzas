@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'">
+  <title>Finanzas</title>
+  <link rel="stylesheet" href="estilos.css">
+</head>
+<body>
+  <header>
+    <h1>Finanzas</h1>
+    <span id="version"></span>
+  </header>
+
+  <main>
+    <section id="v-movimientos">
+      <button id="alerta" class="alerta" hidden></button>
+      <div class="mes">
+        <button id="mesAntes" aria-label="Mes anterior">‹</button>
+        <strong id="mesNombre"></strong>
+        <button id="mesDespues" aria-label="Mes siguiente">›</button>
+      </div>
+      <div class="totales">
+        <div><small>Gastos</small><b id="totGastos"></b></div>
+        <div><small>Ingresos</small><b id="totIngresos"></b></div>
+        <div><small>Pagos tarjeta</small><b id="totTarjeta"></b></div>
+      </div>
+      <div id="lista" class="lista"></div>
+    </section>
+
+    <section id="v-revisar" hidden>
+      <p class="ayuda">No estoy seguro de estos. Toca uno para corregirlo.</p>
+      <div id="listaRevisar" class="lista"></div>
+    </section>
+
+    <section id="v-permisos" hidden>
+      <p class="ayuda">Haz los pasos en orden. Cada uno se marca solo cuando queda listo.</p>
+      <ol class="pasos">
+        <li id="p-restringido">
+          <h3>1. Permitir ajustes restringidos</h3>
+          <p>Android bloquea este permiso en apps instaladas fuera de Play Store. Intenta primero el paso 2; si sale
+             «Ajuste restringido», abre la información de la app, toca <b>⋮</b> arriba a la derecha y elige
+             <b>Permitir ajustes restringidos</b>. Luego repite el paso 2.</p>
+          <button data-accion="abrirInfoApp">Abrir información de la app</button>
+        </li>
+        <li id="p-acceso">
+          <h3>2. Acceso a notificaciones</h3>
+          <p>Busca <b>Finanzas</b> y actívalo. Solo se guardan los avisos de Nu y Billetera de Google; los demás se ignoran.</p>
+          <button data-accion="abrirAcceso">Dar acceso</button>
+        </li>
+        <li id="p-bateria">
+          <h3>3. Sin optimización de batería</h3>
+          <p>Para que Android no cierre la lectura. Toca <b>Permitir</b>.</p>
+          <button data-accion="pedirBateria">Quitar optimización</button>
+          <p id="notaFabricante" class="nota"></p>
+        </li>
+        <li id="p-avisos">
+          <h3>4. Permitir avisos de Finanzas</h3>
+          <p>Para el aviso fijo de «lectura activa» y, más adelante, preguntarte qué compraste.</p>
+          <button data-accion="pedirAvisos">Permitir</button>
+        </li>
+      </ol>
+      <p id="estadoLector" class="nota"></p>
+    </section>
+
+    <section id="v-ajustes" hidden>
+      <div class="caja">
+        <h3>Mis otras cuentas</h3>
+        <p>Una por línea: tu nombre como aparece en las transferencias, Bancolombia, Nequi… Sirve para que mover plata
+           entre tus cuentas no cuente como ingreso ni gasto.</p>
+        <textarea id="cuentas" rows="4"></textarea>
+        <button id="guardarCuentas">Guardar</button>
+      </div>
+      <div class="caja">
+        <h3>Probar sin gastar</h3>
+        <p>Mete un aviso inventado y mira cómo lo clasifica.</p>
+        <select id="ejemplo"></select>
+        <input id="simTitulo" placeholder="Título">
+        <textarea id="simTexto" rows="3" placeholder="Texto del aviso"></textarea>
+        <button id="simular">Simular aviso</button>
+        <button id="borrarPruebas" class="sec">Borrar las pruebas</button>
+      </div>
+      <div class="caja">
+        <h3>Textos originales</h3>
+        <p>Copia los avisos reales del mes que estás viendo, para mejorar la clasificación.
+           Contiene tus datos: borra lo que no quieras compartir antes de enviarlo.</p>
+        <button id="copiar" class="sec">Copiar textos</button>
+      </div>
+    </section>
+  </main>
+
+  <nav>
+    <button data-vista="movimientos" class="activa">Movimientos</button>
+    <button data-vista="revisar">Por revisar <span id="nRevisar" class="globo" hidden></span></button>
+    <button data-vista="permisos">Permisos</button>
+    <button data-vista="ajustes">Ajustes</button>
+  </nav>
+
+  <dialog id="editor">
+    <form method="dialog">
+      <h3>Corregir</h3>
+      <pre id="edOriginal"></pre>
+      <label>Tipo<select id="edTipo"></select></label>
+      <label>Valor<input id="edMonto" type="number" inputmode="numeric" min="0" step="1"></label>
+      <label>Comercio<input id="edComercio"></label>
+      <label>Nota<input id="edNota"></label>
+      <label id="edDupFila" class="fila"><input id="edNoDup" type="checkbox"> Es un pago aparte, no repetido</label>
+      <div class="botones">
+        <button type="button" id="edBorrar" class="peligro">Borrar</button>
+        <button type="button" id="edCancelar" class="sec">Cancelar</button>
+        <button type="button" id="edGuardar">Guardar</button>
+      </div>
+    </form>
+  </dialog>
+
+  <div id="mensaje" hidden></div>
+  <script src="app.js"></script>
+</body>
+</html>
