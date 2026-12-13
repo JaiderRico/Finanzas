@@ -81,6 +81,7 @@ object Registro {
         base.emparejar(id)
         if (!prueba) preguntarTarjeta(context, base, "$titulo. $texto")
         alCambiar?.invoke()
+        if (!prueba) Nube.pronto(context)
         return true
     }
 

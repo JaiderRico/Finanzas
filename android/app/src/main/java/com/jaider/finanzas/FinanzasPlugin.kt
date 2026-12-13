@@ -61,6 +61,49 @@ class FinanzasPlugin : Plugin() {
             numero
         )
         call.resolve()
+        Nube.pronto(context)
+    }
+
+    @PluginMethod
+    fun nube(call: PluginCall) {
+        call.resolve(JSObject().put("conectado", Nube.conectado(context)).put("mensaje", base.ajuste("nube_mensaje") ?: ""))
+    }
+
+    @PluginMethod
+    fun conectarNube(call: PluginCall) {
+        val codigo = call.getString("codigo")?.trim().orEmpty()
+        if (codigo.isEmpty()) return call.reject("Escribe tu código")
+        thread {
+            try {
+                Nube.conectar(context, codigo)
+                call.resolve()
+            } catch (e: Exception) {
+                call.reject("No pude conectar: ${e.message}", e)
+            }
+        }
+    }
+
+    @PluginMethod
+    fun desconectarNube(call: PluginCall) {
+        Nube.desconectar(context)
+        call.resolve()
+    }
+
+    @PluginMethod
+    fun sincronizarNube(call: PluginCall) {
+        Nube.pronto(context, 0)
+        call.resolve()
+    }
+
+    @PluginMethod
+    fun restaurarNube(call: PluginCall) {
+        thread {
+            try {
+                call.resolve(JSObject().put("mensaje", Nube.restaurar(context)))
+            } catch (e: Exception) {
+                call.reject("No pude restaurar: ${e.message}", e)
+            }
+        }
     }
 
     @PluginMethod
@@ -91,6 +134,7 @@ class FinanzasPlugin : Plugin() {
     override fun handleOnResume() {
         super.handleOnResume()
         VigiaService.arrancar(context)
+        Nube.pronto(context, 1)
         val lector = LectorService.conectado
         if (lector != null) lector.leerActivas() else LectorService.pedirReconexion(context)
     }
@@ -245,6 +289,7 @@ class FinanzasPlugin : Plugin() {
         }
         base.writableDatabase.update("movimientos", v, "id=?", arrayOf(id.toString()))
         call.resolve()
+        Nube.pronto(context)
     }
 
     /** Guarda lo que tienes y/o lo que debes hoy; desde ahora se suma y resta sobre eso. */
@@ -259,6 +304,7 @@ class FinanzasPlugin : Plugin() {
             base.guardarAjuste("${clave}_fecha", ahora)
         }
         call.resolve()
+        Nube.pronto(context)
     }
 
     /** Ingreso o gasto que ningún banco avisa (efectivo). */
@@ -269,12 +315,8 @@ class FinanzasPlugin : Plugin() {
         if (monto <= 0 || tipo !in listOf(Clasificador.INGRESO, Clasificador.COMPRA)) return call.reject("Escribe un valor")
         val nombre = call.getString("comercio")?.trim().orEmpty()
         val ahora = System.currentTimeMillis()
-        val v = ContentValues().apply {
-            put("paquete", "manual"); put("titulo", nombre.ifEmpty { "Anotado a mano" }); put("texto", "Anotado a mano")
-            put("fecha", ahora); put("monto", monto); put("tipo", tipo); put("comercio", nombre.ifEmpty { null })
-            put("corregido", 1); put("credito", 0); put("huella", "manual|$ahora")
-        }
-        base.writableDatabase.insert("movimientos", null, v)
+        base.anotar(tipo!!, monto, nombre, ahora)
+        Nube.pronto(context)
         call.resolve()
     }
 
@@ -286,6 +328,7 @@ class FinanzasPlugin : Plugin() {
         } catch (e: Exception) {
             call.reject(e.message ?: "No pude leer la factura")
         }
+        Nube.pronto(context)
     }
 
     @PluginMethod
@@ -295,6 +338,7 @@ class FinanzasPlugin : Plugin() {
         db.execSQL("UPDATE movimientos SET duplicado_de=NULL WHERE duplicado_de=?", arrayOf(id))
         db.delete("movimientos", "id=?", arrayOf(id))
         call.resolve()
+        Nube.pronto(context)
     }
 
     @PluginMethod
@@ -325,5 +369,6 @@ class FinanzasPlugin : Plugin() {
         base.guardarAjuste("cuentas_propias", call.getString("cuentasPropias") ?: "")
         base.reclasificar()
         call.resolve()
+        Nube.pronto(context)
     }
 }

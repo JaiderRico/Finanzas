@@ -170,6 +170,55 @@ class BaseDatos private constructor(context: Context) : SQLiteOpenHelper(context
         return Cuentas(saldos, debo?.coerceAtLeast(0))
     }
 
+    /** Ingreso o gasto que ningún banco avisa. */
+    fun anotar(tipo: String, monto: Long, nombre: String, fecha: Long) {
+        val v = ContentValues().apply {
+            put("paquete", "manual"); put("titulo", nombre.ifEmpty { "Anotado a mano" }); put("texto", "Anotado a mano")
+            put("fecha", fecha); put("monto", monto); put("tipo", tipo); put("comercio", nombre.ifEmpty { null })
+            put("corregido", 1); put("credito", 0); put("huella", "manual|$fecha|$monto|$nombre")
+        }
+        writableDatabase.insert("movimientos", null, v)
+    }
+
+    /** Todo lo guardado, menos el código de Drive. Null si todavía no hay nada. */
+    fun respaldo(): JSONObject? {
+        val movimientos = readableDatabase.rawQuery("SELECT * FROM movimientos WHERE prueba=0", null).use { aJson(it) }
+        val ajustes = JSONObject()
+        readableDatabase.rawQuery("SELECT clave, valor FROM ajustes WHERE clave NOT LIKE 'nube_%'", null).use {
+            while (it.moveToNext()) ajustes.put(it.getString(0), it.getString(1))
+        }
+        if (movimientos.length() == 0 && !ajustes.keys().asSequence().any { it.startsWith("saldo") || it.startsWith("deuda") }) return null
+        return JSONObject().put("formato", 1).put("movimientos", movimientos).put("ajustes", ajustes)
+    }
+
+    fun restaurar(respaldo: JSONObject): Int {
+        val movimientos = respaldo.getJSONArray("movimientos")
+        val ajustes = respaldo.getJSONObject("ajustes")
+        val db = writableDatabase
+        val columnas = db.rawQuery("SELECT * FROM movimientos LIMIT 0", null).use { it.columnNames.toSet() }
+        db.beginTransaction()
+        try {
+            db.delete("movimientos", null, null)
+            for (i in 0 until movimientos.length()) {
+                val o = movimientos.getJSONObject(i)
+                val v = ContentValues()
+                for (k in o.keys()) {
+                    if (k !in columnas || o.isNull(k)) continue
+                    when (val x = o.get(k)) {
+                        is Number -> v.put(k, x.toLong())
+                        else -> v.put(k, x.toString())
+                    }
+                }
+                db.insertOrThrow("movimientos", null, v)
+            }
+            for (k in ajustes.keys()) if (!k.startsWith("nube_")) guardarAjuste(k, ajustes.getString(k))
+            db.setTransactionSuccessful()
+        } finally {
+            db.endTransaction()
+        }
+        return movimientos.length()
+    }
+
     /** Lo gastado en compras entre dos momentos. */
     fun gastado(desde: Long, hasta: Long): Long =
         readableDatabase.rawQuery(

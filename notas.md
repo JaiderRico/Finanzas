@@ -1,12 +1,7 @@
-## Finanzas 1.8.1 — Sin «Bancolombia crédito»
+## Finanzas 1.9.0 — Claude registra por ti y respaldo en Drive
 
-- Se quitó esa opción al preguntar por los 4 números.
-
-Lo de 1.8.0:
-
-- Cuando un aviso trae unos 4 números que no conoce, te pregunta qué son (notificación y tarjeta arriba en la app) y se los aprende.
-- Con eso sabe de qué cuenta sale cada compra y si fue a crédito. En Ajustes puedes cambiar cualquiera.
-- Incluye lo de 1.7.0: saldo por cuenta, pestaña **Gráficas** y resumen diario.
+- Conectas la app con tu código de Mi Progreso y lo que le pidas a Claude (facturas, gastos, saldos) se registra solo.
+- Copia de respaldo en tu Drive (carpeta privada **Finanzas (privado)**), con una por día, y botón para **Restaurar**.
 
 ### Cómo aplicarlo
-Actualiza desde el aviso morado. Luego toca **Ajustar** y escribe lo que hay hoy en cada cuenta (0 en las vacías). No hay que hacer nada en Termux.
+Actualiza desde el aviso morado. Luego ve a **Ajustes → Claude y respaldo en Drive**, escribe tu código de Mi Progreso y toca **Conectar**. No hay que hacer nada en Termux ni en Google Cloud.

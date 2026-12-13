@@ -375,7 +375,17 @@ function ver(vista) {
   window.scrollTo(0, 0);
 }
 
+async function pintarNube() {
+  const n = await llamar('nube');
+  $('nubeFuera').hidden = !!n.conectado;
+  $('nubeDentro').hidden = !n.conectado;
+  $('nubeEstado').textContent = n.conectado
+    ? n.mensaje || 'Conectado.'
+    : 'Conecta para que Claude registre por ti y quede una copia en tu Drive.';
+}
+
 function refrescar() {
+  pintarNube().catch(() => {});
   estado();
   cargar();
   llamar('vistaPendiente').then((r) => r && r.vista && TITULOS[r.vista] && ver(r.vista));
@@ -496,6 +506,29 @@ async function iniciar() {
   $('reActivo').onchange = $('reHora').onchange = () =>
     llamar('guardarResumen', { activo: $('reActivo').checked, hora: Number($('reHora').value) }).then(() => mensaje('Guardado'));
   $('reProbar').onclick = () => llamar('probarResumen');
+
+  $('nubeConectar').onclick = async () => {
+    $('nubeConectar').disabled = true;
+    try {
+      await llamar('conectarNube', { codigo: $('nubeCodigo').value });
+      $('nubeCodigo').value = '';
+      mensaje('Conectado');
+    } finally {
+      $('nubeConectar').disabled = false;
+      pintarNube();
+    }
+  };
+  $('nubeSalir').onclick = async () => { await llamar('desconectarNube'); pintarNube(); };
+  $('nubeSincronizar').onclick = async () => {
+    await llamar('sincronizarNube');
+    mensaje('Sincronizando…');
+    setTimeout(() => { pintarNube(); cargar(); }, 6000);
+  };
+  $('nubeRestaurar').onclick = async () => {
+    if (!confirm('Esto cambia lo que hay en este celular por la copia de Drive. ¿Seguir?')) return;
+    mensaje((await llamar('restaurarNube')).mensaje);
+    refrescar();
+  };
 
   $('abrirFactura').onclick = () => { $('faTexto').value = ''; $('factura').showModal(); };
   $('faCancelar').onclick = () => $('factura').close();

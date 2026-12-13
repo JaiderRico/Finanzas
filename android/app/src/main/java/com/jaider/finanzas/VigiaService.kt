@@ -11,6 +11,9 @@ import android.content.pm.ServiceInfo
 import android.os.Build
 import android.os.IBinder
 import android.util.Log
+import java.util.concurrent.Executors
+import java.util.concurrent.ScheduledExecutorService
+import java.util.concurrent.TimeUnit
 
 /** Servicio en primer plano: mantiene viva la app para que Android no corte la lectura de avisos. */
 class VigiaService : Service() {
@@ -29,6 +32,8 @@ class VigiaService : Service() {
             }
         }
     }
+
+    private var reloj: ScheduledExecutorService? = null
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -51,6 +56,10 @@ class VigiaService : Service() {
             if (Build.VERSION.SDK_INT >= 34) startForeground(1, aviso, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
             else startForeground(1, aviso)
             activo = true
+            // Cada 15 minutos recoge lo que Claude haya dejado en Drive.
+            if (reloj == null) reloj = Executors.newSingleThreadScheduledExecutor().apply {
+                scheduleWithFixedDelay({ Nube.pronto(applicationContext, 0) }, 1, 15, TimeUnit.MINUTES)
+            }
         } catch (e: Exception) {
             Log.w("Finanzas", "No se pudo pasar a primer plano", e)
             stopSelf()
@@ -61,6 +70,8 @@ class VigiaService : Service() {
 
     override fun onDestroy() {
         activo = false
+        reloj?.shutdownNow()
+        reloj = null
         super.onDestroy()
     }
 }
