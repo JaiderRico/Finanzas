@@ -18,7 +18,7 @@ nav button { flex:1; background:none; color:var(--suave); border-radius:0; paddi
 nav button.activa { color:var(--acento); font-weight:700; }
 .globo { background:var(--rojo); color:var(--carta); border-radius:99px; padding:0 6px; font-size:11px; }
 .alerta { width:100%; margin:4px 0 8px; background:var(--rojo); }
-.mes { display:flex; justify-content:space-between; align-items:center; margin:6px 0; text-transform:capitalize; }
+.mes { display:flex; justify-content:space-between; align-items:center; margin:6px 0; }
 .mes button { background:var(--carta); color:var(--texto); min-width:48px; }
 .totales { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; margin-bottom:12px; }
 .totales div, .caja, .pasos li { background:var(--carta); border:1px solid var(--linea); border-radius:12px; padding:10px; }

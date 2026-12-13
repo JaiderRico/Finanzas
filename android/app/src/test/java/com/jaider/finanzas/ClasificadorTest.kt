@@ -84,7 +84,48 @@ class ClasificadorTest {
         assertTrue(c("Movimiento de $12.000").revisar)
     }
 
-    @Test fun soloNuYBilletera() {
+    private val nequi = Clasificador.PAQUETE_NEQUI
+    private val banco = Clasificador.PAQUETE_BANCOLOMBIA
+
+    private fun lado(paquete: String, texto: String, fecha: Long = 0): Clasificador.Lado {
+        val r = Clasificador.clasificar(paquete, "", texto)
+        return Clasificador.Lado(paquete, r.tipo, r.monto, texto, fecha)
+    }
+
+    @Test fun compraBancolombia() {
+        val r = Clasificador.clasificar(banco, "Bancolombia", "Compraste $32.000 en PANADERIA CENTRAL con tu T.Deb *0000")
+        assertEquals(COMPRA, r.tipo); assertEquals("PANADERIA CENTRAL", r.comercio)
+    }
+
+    @Test fun deUnBancoAOtro() {
+        val sale = lado(banco, "Transferiste $65.000 desde tu cuenta *0000")
+        val entra = lado(nequi, "Recibiste $65.000 de una cuenta Bancolombia", 60_000)
+        assertEquals(Clasificador.Pareja.ENTRE_BANCOS, Clasificador.pareja(sale, entra))
+        assertEquals(Clasificador.Pareja.ENTRE_BANCOS, Clasificador.pareja(entra, sale))
+    }
+
+    @Test fun noSeEmparejanCosasDistintas() {
+        val sale = lado(banco, "Transferiste $65.000 desde tu cuenta *0000")
+        assertNull(Clasificador.pareja(sale, lado(nequi, "Recibiste $64.000 de Ana")))
+        assertNull(Clasificador.pareja(sale, lado(nequi, "Recibiste $65.000 de Ana", 3_600_000)))
+        assertNull(Clasificador.pareja(sale, lado(banco, "Recibiste $65.000 de Ana")))
+        assertNull(Clasificador.pareja(lado(banco, "Compraste $65.000 en TIENDA"), lado(nequi, "Recibiste $65.000 de Ana")))
+    }
+
+    @Test fun pagoDeTarjetaNuDesdeOtroBanco() {
+        val desdeBanco = lado(banco, "Pagaste $210.000 a Nu desde tu cuenta *0000")
+        assertEquals(PAGO_TARJETA, desdeBanco.tipo)
+        val enNu = lado(nu, "Recibimos tu pago de $210.000")
+        assertEquals(Clasificador.Pareja.PAGO_REPETIDO, Clasificador.pareja(desdeBanco, enNu))
+    }
+
+    @Test fun bolsilloEsPropio() {
+        assertEquals(TRANSFERENCIA_PROPIA, Clasificador.clasificar(nequi, "Nequi", "Guardaste $20.000 en tu bolsillo").tipo)
+    }
+
+    @Test fun soloBancosYBilletera() {
+        assertTrue(Clasificador.paquetePermitido(nequi))
+        assertTrue(Clasificador.paquetePermitido(banco))
         assertTrue(Clasificador.paquetePermitido(nu))
         assertTrue(Clasificador.paquetePermitido(PAQUETE_WALLET))
         assertFalse(Clasificador.paquetePermitido("com.whatsapp"))

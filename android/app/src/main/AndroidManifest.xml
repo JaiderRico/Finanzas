@@ -24,7 +24,7 @@
 
         </activity>
 
-        <!-- Lee las notificaciones (solo se guardan las de Nu y Billetera de Google) -->
+        <!-- Lee las notificaciones (solo se guardan las de Nu, Nequi, Bancolombia y Billetera de Google) -->
         <service
             android:name=".LectorService"
             android:label="@string/app_name"

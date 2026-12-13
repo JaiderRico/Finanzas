@@ -83,6 +83,54 @@ class BaseDatos private constructor(context: Context) : SQLiteOpenHelper(context
         return lista
     }
 
+    /** Enlaza el aviso [id] con el de otro banco, si es la otra cara del mismo movimiento. */
+    fun emparejar(id: Long) {
+        val db = writableDatabase
+        // Solo lo que no está corregido, repetido ni ya emparejado.
+        val libres = "corregido=0 AND duplicado_de IS NULL AND monto IS NOT NULL AND IFNULL(motivo,'')<>?"
+        fun leer(donde: String, args: Array<String>): List<Pair<Long, Clasificador.Lado>> =
+            db.rawQuery(
+                "SELECT id, paquete, tipo, monto, titulo, texto, fecha, prueba FROM movimientos WHERE $libres AND $donde",
+                arrayOf(Clasificador.MOTIVO_ENTRE_BANCOS) + args
+            ).use {
+                val filas = mutableListOf<Pair<Long, Clasificador.Lado>>()
+                while (it.moveToNext()) filas += it.getLong(0) to Clasificador.Lado(
+                    it.getString(1), it.getString(2), it.getLong(3), it.getString(4) + ". " + it.getString(5), it.getLong(6)
+                )
+                filas
+            }
+
+        val propio = leer("id=?", arrayOf(id.toString())).firstOrNull() ?: return
+        val a = propio.second
+        val candidatos = leer(
+            "id<>? AND monto=? AND prueba=(SELECT prueba FROM movimientos WHERE id=?)",
+            arrayOf(id.toString(), a.monto.toString(), id.toString())
+        ).sortedBy { kotlin.math.abs(it.second.fecha - a.fecha) }
+
+        for ((otroId, b) in candidatos) {
+            when (Clasificador.pareja(a, b)) {
+                Clasificador.Pareja.ENTRE_BANCOS -> {
+                    val v = ContentValues().apply {
+                        put("tipo", Clasificador.TRANSFERENCIA_PROPIA); putNull("comercio")
+                        put("revisar", 0); put("motivo", Clasificador.MOTIVO_ENTRE_BANCOS)
+                    }
+                    db.update("movimientos", v, "id IN (?,?)", arrayOf(id.toString(), otroId.toString()))
+                }
+                Clasificador.Pareja.PAGO_REPETIDO -> {
+                    // Se conserva el aviso de Nu; el del otro banco queda como repetido.
+                    val (nu, banco) = if (a.paquete.startsWith("com.nu.")) id to otroId else otroId to id
+                    val v = ContentValues().apply {
+                        put("tipo", Clasificador.PAGO_TARJETA); put("duplicado_de", nu); putNull("comercio")
+                        put("revisar", 0); put("motivo", "Mismo pago avisado por otra app")
+                    }
+                    db.update("movimientos", v, "id=?", arrayOf(banco.toString()))
+                }
+                null -> continue
+            }
+            return
+        }
+    }
+
     /** Vuelve a clasificar lo que no has corregido a mano (p. ej. al cambiar tus cuentas). */
     fun reclasificar() {
         val cuentas = cuentasPropias()
@@ -96,6 +144,9 @@ class BaseDatos private constructor(context: Context) : SQLiteOpenHelper(context
                 }
                 db.update("movimientos", v, "id=?", arrayOf(it.getLong(0).toString()))
             }
+        }
+        db.rawQuery("SELECT id FROM movimientos WHERE corregido=0 ORDER BY fecha", null).use {
+            while (it.moveToNext()) emparejar(it.getLong(0))
         }
     }
 }

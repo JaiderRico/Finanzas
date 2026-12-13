@@ -11,13 +11,19 @@ const TIPOS = {
 };
 const NU = 'com.nu.production';
 const WALLET = 'com.google.android.apps.walletnfcrel';
+const NEQUI = 'com.nequi.MobileApp';
+const BANCOLOMBIA = 'co.com.bancolombia.personas.superapp';
+const APPS = { [WALLET]: 'Billetera', [NEQUI]: 'Nequi', [BANCOLOMBIA]: 'Bancolombia' };
 const EJEMPLOS = [
   ['Compra con Nu', NU, 'Compra aprobada', 'Tu compra en RAPPI por $25.000 fue aprobada'],
   ['Compra con Billetera', WALLET, 'Tiendas D1', '$18.400 con Nu ••1234'],
   ['Pago de tarjeta', NU, 'Nu', 'Recibimos tu pago de $200.000'],
   ['Ingreso', NU, 'Nu', 'Recibiste una transferencia de $850.000 de Empresa SAS'],
   ['Cajita (propia)', NU, 'Nu', 'Guardaste $50.000 en tu Cajita'],
-  ['Envío a alguien', NU, 'Nu', 'Enviaste $40.000 a Carlos']
+  ['Envío a alguien', NU, 'Nu', 'Enviaste $40.000 a Carlos'],
+  ['Compra con Bancolombia', BANCOLOMBIA, 'Bancolombia', 'Compraste $32.000 en PANADERIA CENTRAL con tu T.Deb *0000'],
+  ['Sale de Bancolombia (1 de 2)', BANCOLOMBIA, 'Bancolombia', 'Transferiste $65.000 desde tu cuenta *0000'],
+  ['Entra a Nequi (2 de 2)', NEQUI, 'Nequi', 'Recibiste $65.000 de una cuenta Bancolombia']
 ];
 
 const pesos = new Intl.NumberFormat('es-CO', { style: 'currency', currency: 'COP', maximumFractionDigits: 0 });
@@ -54,7 +60,7 @@ function fila(m) {
   const b = el('button', 'mov');
   const izq = el('span');
   izq.append(el('span', '', m.comercio || m.titulo || TIPOS[m.tipo]));
-  const app = m.paquete === WALLET ? 'Billetera' : 'Nu';
+  const app = APPS[m.paquete] || 'Nu';
   izq.append(el('small', '', `${cuando.format(m.fecha)} · ${app} · ${TIPOS[m.tipo]}${m.prueba ? ' · prueba' : ''}`));
   if (m.duplicado_de) izq.append(el('small', '', 'Repetido: no se suma'));
   else if (m.revisar) izq.append(el('small', 'marca', `Por revisar: ${m.motivo}`));
@@ -78,7 +84,8 @@ function suma(tipo) {
 async function cargar() {
   const hasta = new Date(mes.getFullYear(), mes.getMonth() + 1, 1);
   datos = await llamar('movimientos', { desde: mes.getTime(), hasta: hasta.getTime() });
-  $('mesNombre').textContent = mes.toLocaleDateString('es-CO', { month: 'long', year: 'numeric' });
+  const nombre = mes.toLocaleDateString('es-CO', { month: 'long', year: 'numeric' });
+  $('mesNombre').textContent = nombre[0].toUpperCase() + nombre.slice(1);
   $('totGastos').textContent = pesos.format(suma('compra'));
   $('totIngresos').textContent = pesos.format(suma('ingreso'));
   $('totTarjeta').textContent = pesos.format(suma('pago_tarjeta'));

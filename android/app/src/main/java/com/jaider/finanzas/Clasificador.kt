@@ -21,8 +21,52 @@ object Clasificador {
         val motivo: String
     )
 
+    const val PAQUETE_NEQUI = "com.nequi.MobileApp"
+    const val PAQUETE_BANCOLOMBIA = "co.com.bancolombia.personas.superapp"
+    const val MOTIVO_ENTRE_BANCOS = "Pasó de un banco tuyo a otro"
+    private const val VENTANA_ENTRE_BANCOS = 10 * 60_000L
+
     fun paquetePermitido(paquete: String): Boolean =
-        paquete == PAQUETE_WALLET || paquete.startsWith("com.nu.")
+        paquete == PAQUETE_WALLET || paquete == PAQUETE_NEQUI || paquete == PAQUETE_BANCOLOMBIA ||
+            paquete.startsWith("com.nu.")
+
+    /** Un aviso ya guardado, con lo necesario para saber si es la otra cara de otro. */
+    data class Lado(val paquete: String, val tipo: String, val monto: Long?, val texto: String, val fecha: Long)
+
+    enum class Pareja { ENTRE_BANCOS, PAGO_REPETIDO }
+
+    private val VERBO_SALIDA = Regex("enviaste|transferiste|pagaste|transferencia (enviada|exitosa|realizada)|envio exitoso")
+    private val MENCIONA_NU = Regex("\\bnu\\b")
+
+    private fun esNu(paquete: String) = paquete.startsWith("com.nu.")
+
+    /**
+     * Dos avisos de bancos distintos por el mismo valor y casi a la vez: plata que salió de uno y
+     * entró a otro, o un pago de la tarjeta Nu que también avisó el banco desde el que se pagó.
+     */
+    fun pareja(a: Lado, b: Lado): Pareja? {
+        if (a.paquete == b.paquete || a.paquete == PAQUETE_WALLET || b.paquete == PAQUETE_WALLET) return null
+        if (a.monto == null || a.monto != b.monto || kotlin.math.abs(a.fecha - b.fecha) > VENTANA_ENTRE_BANCOS) return null
+
+        val (nu, otro) = if (esNu(a.paquete)) a to b else b to a
+        if (esNu(nu.paquete) && nu.tipo == PAGO_TARJETA) {
+            val t = normalizar(otro.texto)
+            if (otro.tipo == PAGO_TARJETA || (VERBO_SALIDA.containsMatchIn(t) && MENCIONA_NU.containsMatchIn(t)))
+                return Pareja.PAGO_REPETIDO
+        }
+
+        fun entra(l: Lado): Boolean {
+            val t = normalizar(l.texto)
+            return (l.tipo == INGRESO || l.tipo == TRANSFERENCIA_PROPIA) &&
+                ENTRADA.containsMatchIn(t) && !INGRESO_SEGURO.containsMatchIn(t)
+        }
+        fun sale(l: Lado): Boolean {
+            val t = normalizar(l.texto)
+            return (l.tipo == OTRO || l.tipo == TRANSFERENCIA_PROPIA) &&
+                VERBO_SALIDA.containsMatchIn(t) && !ENTRADA.containsMatchIn(t)
+        }
+        return if ((entra(a) && sale(b)) || (entra(b) && sale(a))) Pareja.ENTRE_BANCOS else null
+    }
 
     fun normalizar(texto: String): String =
         Normalizer.normalize(texto.replace(' ', ' ').replace(' ', ' '), Normalizer.Form.NFD)
@@ -58,11 +102,13 @@ object Clasificador {
             "abonaste .{0,30}tarjeta|recibimos (tu|el) pago|(pagaste|abonaste) (\\$|cop) ?[\\d.,]+ (a|de) (tu|la) tarjeta|" +
             "tu pago .{0,30}(a|de) (tu |la )?tarjeta|tarjeta .{0,30}(recibio|recibimos) .{0,20}pago"
     )
+    // Pagar la tarjeta Nu desde otro banco.
+    private val PAGO_A_NU = Regex("(pagaste|pago).{0,40}\\ba nu\\b")
     private val RECORDATORIO_O_PROMO = Regex(
         "\\bvence|vencimiento|fecha limite|recuerda|tienes hasta|pago minimo|extracto|estado de cuenta|" +
             "te prestamos|preaprobad|pre-aprobad|aprovecha|\\boferta|\\bgana\\b|descubre|solicita|aumenta.{0,10}cupo|nuevo cupo"
     )
-    private val MOVIMIENTO_ENTRE_PROPIAS = Regex("cajita|entre tus cuentas|a tu otra cuenta|desde tu otra cuenta")
+    private val MOVIMIENTO_ENTRE_PROPIAS = Regex("cajita|\\b(a|en|de|desde) (tu )?(bolsillo|colchon|alcancia)\\b|entre tus cuentas|a tu otra cuenta|desde tu otra cuenta")
     private val PALABRA_TRANSFERENCIA = Regex("transfer|enviaste|enviaron|recibiste|envio|llego|consigna|recarga|recargaste|\\bpse\\b|bre-b|llave")
     private val PALABRA_COMPRA = Regex("\\bcompra|compraste|pagaste|pago (aprobado|exitoso|realizado)|transaccion aprobada")
     private val INGRESO_SEGURO = Regex("rendimientos|nomina")
@@ -92,7 +138,8 @@ object Clasificador {
         // "Paga tu tarjeta antes del..." es un recordatorio, no un pago.
         val recordatorio = !clara && RECORDATORIO_O_PROMO.containsMatchIn(t) && !t.contains("recibimos")
         if (recordatorio) return r(OTRO, false, "Recordatorio o publicidad")
-        if (PAGO_TC.containsMatchIn(t)) return r(PAGO_TARJETA, false, "Pago de tarjeta")
+        if (PAGO_TC.containsMatchIn(t) || (!esNu(paquete) && PAGO_A_NU.containsMatchIn(t)))
+            return r(PAGO_TARJETA, false, "Pago de tarjeta")
         if (MOVIMIENTO_ENTRE_PROPIAS.containsMatchIn(t)) return r(TRANSFERENCIA_PROPIA, false, "Movimiento entre tus cuentas")
         if (PALABRA_TRANSFERENCIA.containsMatchIn(t) && esCuentaPropia(t, cuentasPropias))
             return r(TRANSFERENCIA_PROPIA, false, "Coincide con una cuenta tuya")

@@ -4,7 +4,7 @@ import android.content.ContentValues
 import android.content.Context
 import java.security.MessageDigest
 
-/** Guarda un aviso: descarta repetidos, lo clasifica y enlaza el doble aviso Nu + Billetera. */
+/** Guarda un aviso: descarta repetidos, lo clasifica y enlaza los avisos dobles entre apps. */
 object Registro {
     private const val VENTANA_REPETIDO = 60_000L
     private const val VENTANA_DOS_APPS = 3 * 60_000L
@@ -29,7 +29,7 @@ object Registro {
 
         val r = Clasificador.clasificar(paquete, titulo, texto, base.cuentasPropias())
 
-        // Una compra con Billetera usando Nu genera dos avisos: se cuenta solo una vez.
+        // Una compra con Billetera usando una tarjeta del banco genera dos avisos: se cuenta solo una vez.
         var original: Long? = null
         if (r.monto != null && (r.tipo == Clasificador.COMPRA)) {
             val esWallet = paquete == Clasificador.PAQUETE_WALLET
@@ -61,9 +61,11 @@ object Registro {
             put("motivo", if (original != null) "Mismo pago avisado por otra app" else r.motivo)
             put("prueba", if (prueba) 1 else 0); put("duplicado_de", original); put("huella", huella)
         }
-        val ok = db.insert("movimientos", null, v) != -1L
-        if (ok) alCambiar?.invoke()
-        return ok
+        val id = db.insert("movimientos", null, v)
+        if (id == -1L) return false
+        base.emparejar(id)
+        alCambiar?.invoke()
+        return true
     }
 
     private fun sha256(s: String): String =

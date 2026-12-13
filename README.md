@@ -1,6 +1,6 @@
 # Finanzas
 
-App Android de finanzas personales (Capacitor + Kotlin). Lee solo las notificaciones de Nu y Billetera de Google
+App Android de finanzas personales (Capacitor + Kotlin). Lee solo las notificaciones de Nu, Nequi, Bancolombia y Billetera de Google
 y guarda todo en el celular.
 
 - Interfaz: `www/`

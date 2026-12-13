@@ -43,7 +43,7 @@ class VigiaService : Service() {
         val aviso = Notification.Builder(this, CANAL)
             .setSmallIcon(R.drawable.ic_aviso)
             .setContentTitle("Finanzas está atenta a tus compras")
-            .setContentText("Solo lee avisos de Nu y Billetera de Google")
+            .setContentText("Solo lee Nu, Nequi, Bancolombia y Billetera")
             .setContentIntent(abrir)
             .setOngoing(true)
             .build()
