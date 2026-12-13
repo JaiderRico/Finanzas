@@ -145,3 +145,4 @@ pre { white-space:pre-wrap; overflow-wrap:anywhere; max-height:22vh; overflow:au
 
 .alerta.nueva { background:var(--acento-suave); color:var(--acento); border-color:var(--acento); }
 progress { width:100%; height:8px; margin:8px 0; accent-color:var(--acento); }
+.ancho { width:100%; margin-bottom:14px; }

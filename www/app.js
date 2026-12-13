@@ -13,7 +13,7 @@ const NU = 'com.nu.production';
 const WALLET = 'com.google.android.apps.walletnfcrel';
 const NEQUI = 'com.nequi.MobileApp';
 const BANCOLOMBIA = 'co.com.bancolombia.personas.superapp';
-const APPS = { [WALLET]: 'Billetera', [NEQUI]: 'Nequi', [BANCOLOMBIA]: 'Bancolombia' };
+const APPS = { factura: 'Factura', [WALLET]: 'Billetera', [NEQUI]: 'Nequi', [BANCOLOMBIA]: 'Bancolombia' };
 const EJEMPLOS = [
   ['Compra con Nu', NU, 'Compra aprobada', 'Tu compra en RAPPI por $25.000 fue aprobada'],
   ['Compra con Billetera', WALLET, 'Tiendas D1', '$18.400 con Nu ••1234'],
@@ -223,7 +223,7 @@ async function cargar() {
 async function estado() {
   const e = await llamar('estado');
   $('version').textContent = `v${e.version}`;
-  if (!hayNueva) $('versionActual').textContent = e.version;
+  if (!hayNueva && $('versionActual')) $('versionActual').textContent = e.version;
   $('p-acceso').classList.toggle('listo', e.acceso);
   $('p-restringido').hidden = e.acceso || e.android < 33;
   $('p-bateria').classList.toggle('listo', e.bateria);
@@ -279,7 +279,7 @@ function mostrarNueva(r) {
   hayNueva = r && r.hay ? r : null;
   $('avisoActualizar').hidden = !hayNueva;
   $('instalarActualizar').hidden = !hayNueva;
-  $('versionActual').textContent = (r && r.actual) || $('versionActual').textContent;
+  if ($('versionActual') && r && r.actual) $('versionActual').textContent = r.actual;
   if (hayNueva) {
     $('avisoActualizarTexto').textContent = `Hay una versión nueva (${hayNueva.version}). Toca para actualizar.`;
     $('estadoActualizar').textContent = `Versión nueva disponible: ${hayNueva.version}. Tienes la ${r.actual}.`;
@@ -351,6 +351,15 @@ async function iniciar() {
   $('editor').onclick = (ev) => { if (ev.target === $('editor')) $('editor').close(); };
   $('mesAntes').onclick = () => { mes = new Date(mes.getFullYear(), mes.getMonth() - 1, 1); cargar(); };
   $('mesDespues').onclick = () => { mes = new Date(mes.getFullYear(), mes.getMonth() + 1, 1); cargar(); };
+
+  $('abrirFactura').onclick = () => { $('faTexto').value = ''; $('factura').showModal(); };
+  $('faCancelar').onclick = () => $('factura').close();
+  $('faGuardar').onclick = async () => {
+    const r = await llamar('importarFactura', { texto: $('faTexto').value });
+    $('factura').close();
+    mensaje(r.mensaje);
+    cargar();
+  };
 
   $('edCancelar').onclick = () => $('editor').close();
   $('edGuardar').onclick = async () => {

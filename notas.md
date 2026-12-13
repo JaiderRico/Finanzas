@@ -1,8 +1,8 @@
-## Finanzas 1.4.0 — Lee el valor sin "$"
+## Finanzas 1.5.0 — Pegar factura
 
-- Ahora toma el valor de avisos como «te envió 30000», sin signo de pesos.
-- Si sale plata de una cuenta tuya y entra el mismo valor a otra, se marca como **transferencia propia** y no cuenta como gasto ni ingreso. Entre bancos distintos, hasta 10 minutos de diferencia; si avisa la misma app, hasta 1 minuto.
-- Al abrir la app se vuelven a leer los avisos ya guardados (lo que corregiste a mano no se toca).
+- Botón nuevo **Pegar factura** en Movimientos: pegas el bloque que te da Claude a partir de la foto.
+- Si el pago ya estaba (por el aviso del banco), le agrega el detalle en la nota; no lo cuenta dos veces.
+- Incluye lo de 1.4.0: lee valores sin "$" y detecta transferencias entre tus cuentas.
 
 ### Cómo aplicarlo
 Abre Finanzas, toca el aviso morado (o **Ajustes → Actualizaciones → Buscar actualización**) y confirma la instalación. No hay nada que hacer en Termux.

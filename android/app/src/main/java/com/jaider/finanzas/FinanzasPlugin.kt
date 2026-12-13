@@ -184,6 +184,16 @@ class FinanzasPlugin : Plugin() {
     }
 
     @PluginMethod
+    fun importarFactura(call: PluginCall) {
+        try {
+            val mensaje = Factura.importar(context, call.getString("texto") ?: "")
+            call.resolve(JSObject().put("mensaje", mensaje))
+        } catch (e: Exception) {
+            call.reject(e.message ?: "No pude leer la factura")
+        }
+    }
+
+    @PluginMethod
     fun borrar(call: PluginCall) {
         val id = call.data.optLong("id", -1).toString()
         val db = base.writableDatabase

@@ -8,6 +8,7 @@ import java.security.MessageDigest
 object Registro {
     private const val VENTANA_REPETIDO = 60_000L
     private const val VENTANA_DOS_APPS = 3 * 60_000L
+    private const val VENTANA_FACTURA = 24 * 60 * 60_000L
 
     @Volatile
     var alCambiar: (() -> Unit)? = null
@@ -52,6 +53,15 @@ object Registro {
                     }
                 }
             }
+        }
+
+        // La factura se registró antes de que llegara el aviso del banco: no se cuenta dos veces.
+        if (original == null && !prueba && r.monto != null && r.tipo == Clasificador.COMPRA) {
+            db.rawQuery(
+                """SELECT id FROM movimientos m WHERE paquete=? AND monto=? AND ABS(fecha-?)<?
+                   AND NOT EXISTS(SELECT 1 FROM movimientos d WHERE d.duplicado_de=m.id AND d.paquete=?) LIMIT 1""",
+                arrayOf(Factura.PAQUETE, r.monto.toString(), fecha.toString(), VENTANA_FACTURA.toString(), paquete)
+            ).use { if (it.moveToFirst()) original = it.getLong(0) }
         }
 
         val v = ContentValues().apply {

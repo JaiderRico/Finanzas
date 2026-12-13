@@ -62,6 +62,8 @@
         <div id="dona"></div>
       </div>
 
+      <button type="button" id="abrirFactura" class="sec ancho">Pegar factura</button>
+
       <div id="lista"></div>
     </section>
 
@@ -165,6 +167,19 @@
         <button type="button" id="edBorrar" class="peligro">Borrar</button>
         <button type="button" id="edCancelar" class="sec">Cancelar</button>
         <button type="button" id="edGuardar">Guardar</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="factura" class="hoja" aria-labelledby="faTitulo">
+    <form method="dialog">
+      <div class="asa" aria-hidden="true"></div>
+      <h2 id="faTitulo">Pegar factura</h2>
+      <p>Mándale la foto a Claude, copia el bloque que te devuelve y pégalo aquí.</p>
+      <label>Datos de la factura<textarea id="faTexto" rows="8"></textarea></label>
+      <div class="botones">
+        <button type="button" id="faCancelar" class="sec">Cancelar</button>
+        <button type="button" id="faGuardar">Registrar</button>
       </div>
     </form>
   </dialog>
