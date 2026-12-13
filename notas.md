@@ -1,4 +1,8 @@
-## Finanzas 1.8.0 — Aprende tus tarjetas
+## Finanzas 1.8.1 — Sin «Bancolombia crédito»
+
+- Se quitó esa opción al preguntar por los 4 números.
+
+Lo de 1.8.0:
 
 - Cuando un aviso trae unos 4 números que no conoce, te pregunta qué son (notificación y tarjeta arriba en la app) y se los aprende.
 - Con eso sabe de qué cuenta sale cada compra y si fue a crédito. En Ajustes puedes cambiar cualquiera.

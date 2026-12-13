@@ -220,7 +220,7 @@ async function pintarGraficas() {
 
 const QUE_ES = [
   ['Nu crédito', 'nu', true], ['Nu ahorros / débito', 'nu', false], ['Nequi', 'nequi', false],
-  ['Bancolombia débito', 'bancolombia', false], ['Bancolombia crédito', 'bancolombia', true], ['Otra (no es mía)', 'otra', false]
+  ['Bancolombia', 'bancolombia', false], ['Otra (no es mía)', 'otra', false]
 ];
 
 async function guardarTarjeta(datosTarjeta) {
