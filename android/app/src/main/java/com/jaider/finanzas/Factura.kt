@@ -2,6 +2,7 @@ package com.jaider.finanzas
 
 import android.content.ContentValues
 import android.content.Context
+import android.database.sqlite.SQLiteDatabase
 import org.json.JSONObject
 import java.text.SimpleDateFormat
 import java.util.Locale
@@ -11,6 +12,37 @@ object Factura {
     private const val MARGEN = 36 * 60 * 60_000L
     const val PAQUETE = "factura"
     const val MARCA = "Factura: "
+    // El tiquete y la tarjeta a veces difieren en unos pesos (redondeo).
+    const val REDONDEO = 100L
+    const val CERCA = 45 * 60_000L
+
+    class Pago(val id: Long, val comercio: String?, val nota: String)
+
+    /** El pago que ya está para esta factura: mismo valor, o casi el mismo y a la misma hora. */
+    fun buscarPago(db: SQLiteDatabase, total: Long, cuando: Long, soloAvisos: Boolean = false): Pago? {
+        val filtro = if (soloAvisos) "AND paquete<>'$PAQUETE'" else ""
+        return db.rawQuery(
+            """SELECT id, comercio, nota FROM movimientos WHERE ((monto=? AND ABS(fecha-?)<?) OR (ABS(monto-?)<=? AND ABS(fecha-?)<?))
+               AND duplicado_de IS NULL AND prueba=0 AND tipo IN ('compra','otro') $filtro
+               ORDER BY (IFNULL(nota,'') LIKE 'Factura: %'), (monto<>?), ABS(fecha-?) LIMIT 1""",
+            arrayOf(
+                total.toString(), cuando.toString(), MARGEN.toString(), total.toString(), REDONDEO.toString(),
+                cuando.toString(), CERCA.toString(), total.toString(), cuando.toString()
+            )
+        ).use {
+            if (!it.moveToFirst()) null
+            else Pago(it.getLong(0), if (it.isNull(1)) null else it.getString(1), if (it.isNull(2)) "" else it.getString(2))
+        }
+    }
+
+    fun anotarEn(db: SQLiteDatabase, pago: Pago, nota: String, comercio: String) {
+        val v = ContentValues().apply {
+            put("tipo", Clasificador.COMPRA); put("revisar", 0); put("corregido", 1)
+            put("nota", if (pago.nota.isEmpty()) nota else "${pago.nota} · $nota")
+            if (pago.comercio == null && comercio.isNotEmpty()) put("comercio", comercio)
+        }
+        db.update("movimientos", v, "id=?", arrayOf(pago.id.toString()))
+    }
 
     private fun fecha(s: String): Long {
         for ((formato, valor) in listOf("yyyy-MM-dd HH:mm" to s, "yyyy-MM-dd HH:mm" to "$s 12:00")) {
@@ -45,22 +77,10 @@ object Factura {
 
         val db = BaseDatos.de(context).writableDatabase
         // ¿Ya está el pago (aviso del banco o la misma factura)?
-        db.rawQuery(
-            """SELECT id, comercio, nota FROM movimientos WHERE monto=? AND ABS(fecha-?)<? AND duplicado_de IS NULL
-               AND prueba=0 AND tipo IN ('compra','otro') ORDER BY (IFNULL(nota,'') LIKE 'Factura: %'), ABS(fecha-?)""",
-            arrayOf(total.toString(), cuando.toString(), MARGEN.toString(), cuando.toString())
-        ).use {
-            if (it.moveToFirst()) {
-                val anterior = if (it.isNull(2)) "" else it.getString(2)
-                if (anterior.contains(MARCA)) return "Esa factura ya estaba registrada"
-                val v = ContentValues().apply {
-                    put("tipo", Clasificador.COMPRA); put("revisar", 0); put("corregido", 1)
-                    put("nota", if (anterior.isEmpty()) nota else "$anterior · $nota")
-                    if (it.isNull(1) && comercio.isNotEmpty()) put("comercio", comercio)
-                }
-                db.update("movimientos", v, "id=?", arrayOf(it.getLong(0).toString()))
-                return "Agregué el detalle al pago que ya estaba"
-            }
+        buscarPago(db, total, cuando)?.let {
+            if (it.nota.contains(MARCA)) return "Esa factura ya estaba registrada"
+            anotarEn(db, it, nota, comercio)
+            return "Agregué el detalle al pago que ya estaba"
         }
         val v = ContentValues().apply {
             put("paquete", PAQUETE); put("titulo", comercio.ifEmpty { "Factura" }); put("texto", "Factura registrada a mano")

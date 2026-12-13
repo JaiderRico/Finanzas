@@ -184,7 +184,7 @@ class BaseDatos private constructor(context: Context) : SQLiteOpenHelper(context
     fun respaldo(): JSONObject? {
         val movimientos = readableDatabase.rawQuery("SELECT * FROM movimientos WHERE prueba=0", null).use { aJson(it) }
         val ajustes = JSONObject()
-        readableDatabase.rawQuery("SELECT clave, valor FROM ajustes WHERE clave NOT LIKE 'nube_%'", null).use {
+        readableDatabase.rawQuery("SELECT clave, valor FROM ajustes WHERE clave NOT LIKE 'nube_%' AND clave<>'pausa_hasta'", null).use {
             while (it.moveToNext()) ajustes.put(it.getString(0), it.getString(1))
         }
         if (movimientos.length() == 0 && !ajustes.keys().asSequence().any { it.startsWith("saldo") || it.startsWith("deuda") }) return null
@@ -258,7 +258,7 @@ class BaseDatos private constructor(context: Context) : SQLiteOpenHelper(context
     fun emparejar(id: Long) {
         val db = writableDatabase
         // Solo lo que no está corregido, repetido ni ya emparejado.
-        val libres = "corregido=0 AND duplicado_de IS NULL AND monto IS NOT NULL AND IFNULL(motivo,'')<>?"
+        val libres = "(corregido=0 OR tipo='transferencia_propia') AND duplicado_de IS NULL AND monto IS NOT NULL AND IFNULL(motivo,'')<>?"
         fun leer(donde: String, args: Array<String>): List<Pair<Long, Clasificador.Lado>> =
             db.rawQuery(
                 "SELECT id, paquete, tipo, monto, titulo, texto, fecha, prueba FROM movimientos WHERE $libres AND $donde",
@@ -306,7 +306,43 @@ class BaseDatos private constructor(context: Context) : SQLiteOpenHelper(context
     fun reclasificarSiCambio(version: String) {
         if (ajuste("version_reglas") == version) return
         reclasificar()
+        unirRepetidos()
         guardarAjuste("version_reglas", version)
+    }
+
+    /** Arregla lo que quedó contado dos veces: Billetera + banco, y factura + aviso del banco. */
+    private fun unirRepetidos() {
+        val db = writableDatabase
+        fun filas(sql: String, vararg args: String) = db.rawQuery(sql, args).use { aJson(it) }
+        val wallet = filas(
+            "SELECT * FROM movimientos WHERE paquete=? AND tipo='compra' AND duplicado_de IS NULL AND prueba=0",
+            Clasificador.PAQUETE_WALLET
+        )
+        for (i in 0 until wallet.length()) {
+            val w = wallet.getJSONObject(i)
+            if (w.isNull("monto")) continue
+            val banco = filas(
+                """SELECT id FROM movimientos m WHERE paquete NOT IN (?,?) AND tipo='compra' AND monto=? AND duplicado_de IS NULL
+                   AND prueba=0 AND ABS(fecha-?)<180000 AND NOT EXISTS(SELECT 1 FROM movimientos d WHERE d.duplicado_de=m.id)
+                   ORDER BY ABS(fecha-?) LIMIT 1""",
+                Clasificador.PAQUETE_WALLET, Factura.PAQUETE, w.getString("monto"), w.getString("fecha"), w.getString("fecha")
+            )
+            if (banco.length() > 0) marcarRepetido(w.getLong("id"), banco.getJSONObject(0).getLong("id"))
+        }
+        val facturas = filas("SELECT * FROM movimientos WHERE paquete=? AND duplicado_de IS NULL", Factura.PAQUETE)
+        for (i in 0 until facturas.length()) {
+            val f = facturas.getJSONObject(i)
+            val banco = Factura.buscarPago(db, f.getLong("monto"), f.getLong("fecha"), soloAvisos = true) ?: continue
+            Factura.anotarEn(db, banco, f.optString("nota"), f.optString("comercio"))
+            marcarRepetido(f.getLong("id"), banco.id)
+        }
+    }
+
+    private fun marcarRepetido(id: Long, original: Long) {
+        val v = ContentValues().apply {
+            put("duplicado_de", original); put("revisar", 0); put("motivo", "Mismo pago avisado por otra app")
+        }
+        writableDatabase.update("movimientos", v, "id=?", arrayOf(id.toString()))
     }
 
     /** Vuelve a clasificar lo que no has corregido a mano (p. ej. al cambiar tus cuentas). */

@@ -43,6 +43,11 @@
       <!-- Reservado para una etapa futura: deuda de la tarjeta y sobrante de la quincena. -->
       <div id="resumenFuturo" class="futuro" hidden></div>
 
+      <div class="tarjeta lectura">
+        <span id="lecturaTexto">Leyendo tus avisos</span>
+        <button type="button" id="lecturaBoton" class="sec">Apagar</button>
+      </div>
+
       <div id="tarjetasNuevas"></div>
 
       <div class="tarjeta cuentas">
@@ -278,6 +283,17 @@
         <button type="button" id="nuCancelar" class="sec">Cancelar</button>
         <button type="button" id="nuGuardar">Guardar</button>
       </div>
+    </form>
+  </dialog>
+
+  <dialog id="apagar" class="hoja" aria-labelledby="apTitulo">
+    <form method="dialog">
+      <div class="asa" aria-hidden="true"></div>
+      <h2 id="apTitulo">Apagar la lectura</h2>
+      <p>Mientras esté apagada no se registra nada. Al encender se recupera lo que siga en la barra de notificaciones.</p>
+      <button type="button" id="apSiete" class="ancho">Hasta las 7 de la mañana</button>
+      <button type="button" id="apSiempre" class="sec ancho">Hasta que yo la encienda</button>
+      <button type="button" id="apCancelar" class="sec ancho">Cancelar</button>
     </form>
   </dialog>
 

@@ -36,7 +36,7 @@ object Clasificador {
 
     enum class Pareja { ENTRE_BANCOS, PAGO_REPETIDO }
 
-    private val VERBO_SALIDA = Regex("enviaste|transferiste|pagaste|transferencia (enviada|exitosa|realizada)|envio exitoso|enviamos tu")
+    private val VERBO_SALIDA = Regex("enviaste|transferiste|pagaste|transferencia (enviada|exitosa|realizada)|envio exitoso|enviamos tu|envio (de plata )?(por .{0,20})?(fue )?exitoso")
     private val MENCIONA_NU = Regex("\\bnu\\b")
 
     private fun esNu(paquete: String) = paquete.startsWith("com.nu.")
@@ -79,22 +79,22 @@ object Clasificador {
             .replace(Regex("\\s+"), " ")
             .trim()
 
-    private val MONTO = Regex(
-        "(?:\\$|\\bCOP\\b)\\s*(\\d[\\d.,]*)|(\\d[\\d.,]*)\\s*(?:COP|pesos)\\b",
-        RegexOption.IGNORE_CASE
-    )
+    private val MONTO = Regex("(?:\\$|\\bCOP\\b)\\s*(\\d[\\d.,]*)", RegexOption.IGNORE_CASE)
+
+    // Con el valor antes ("25.000 pesos"). Termina en cifra: en "LA 20. COP 18,800" el 20 no es plata.
+    private val MONTO_DESPUES = Regex("(\\d[\\d.,]*\\d|\\d)\\s*(?:COP|pesos)\\b", RegexOption.IGNORE_CASE)
 
     // Algunos avisos traen el valor pelado ("te envió 30000"): solo se acepta justo después de un verbo de plata.
     private val MONTO_SIN_SIGNO = Regex(
         "\\b(?:te envi[oó]|te transfiri[oó]|te consign[oó]|te lleg(?:[oó]|aron)|te enviaron|recibiste|enviaste|transferiste|pagaste|compraste)" +
-            "\\s+(\\d{1,3}(?:[.,]\\d{3})+|\\d{3,9})(?![\\d]|[.,]\\d|\\s*(?:puntos|millas|estrellas|mensajes))",
+            "\\s+(\\d{1,3}(?:[.,]\\d{3})+(?:,\\d{2})?|\\d{3,9})(?![\\d]|[.,]\\d|\\s*(?:puntos|millas|estrellas|mensajes))",
         RegexOption.IGNORE_CASE
     )
 
     /** Primer valor en pesos que aparece en el texto. Acepta 25.000, 25,000.00 y 1.234.567,89. */
     fun extraerMonto(texto: String): Long? {
         val limpio = texto.replace('\u00a0', ' ').replace('\u202f', ' ')
-        val m = MONTO.find(limpio) ?: MONTO_SIN_SIGNO.find(limpio) ?: return null
+        val m = MONTO.find(limpio) ?: MONTO_DESPUES.find(limpio) ?: MONTO_SIN_SIGNO.find(limpio) ?: return null
         val crudo = m.groupValues.drop(1).first { it.isNotEmpty() }.trimEnd('.', ',')
         val grupos = crudo.split('.', ',')
         if (grupos.size == 1) return crudo.toLongOrNull()
@@ -125,7 +125,7 @@ object Clasificador {
     private val PALABRA_COMPRA = Regex("\\bcompra|compraste|pagaste|pago (aprobado|exitoso|realizado)|transaccion aprobada")
     private val INGRESO_SEGURO = Regex("rendimientos|nomina")
     private val ENTRADA = Regex("recibiste|recibio una transferencia|te (enviaron|envio|transfirieron|transfirio|llego|llegaron|consignaron|pagaron)|llego (tu )?(plata|transferencia|dinero)|consignacion|abono a tu cuenta")
-    private val SALIDA = Regex("enviaste|transferiste|transferencia (enviada|exitosa|realizada)|envio exitoso|enviamos tu")
+    private val SALIDA = Regex("enviaste|transferiste|transferencia (enviada|exitosa|realizada)|envio exitoso|enviamos tu|envio (de plata )?(por .{0,20})?(fue )?exitoso")
 
     private fun esCuentaPropia(t: String, cuentas: List<String>): Boolean = cuentas.any { c ->
         val n = normalizar(c)

@@ -47,6 +47,7 @@ class LectorService : NotificationListenerService() {
     private fun procesar(sbn: StatusBarNotification) {
         // El filtro va primero: de las demás apps no se lee ni se guarda nada.
         if (!Clasificador.paquetePermitido(sbn.packageName)) return
+        if (Pausa.activa(this)) return
         val n = sbn.notification
         if (n.flags and (Notification.FLAG_GROUP_SUMMARY or Notification.FLAG_ONGOING_EVENT) != 0) return
         val extras = n.extras

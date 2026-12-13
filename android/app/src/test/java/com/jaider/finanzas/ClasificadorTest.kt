@@ -131,6 +131,17 @@ class ClasificadorTest {
         assertNull(Clasificador.extraerMonto("Ana te envió un mensaje al 3001234567"))
     }
 
+    @Test fun nombreConNumeroNoEsElValor() {
+        assertEquals(18800L, Clasificador.extraerMonto("TIENDA LA 20. COP 18,800 con Nu ••1234"))
+        assertEquals(70939L, Clasificador.extraerMonto("Recibiste 70.939,00 en tu cuenta"))
+    }
+
+    @Test fun envioDePlataEmparejaConLoRecibido() {
+        val sale = lado(nequi, "Envío de plata exitoso. El envío de plata por $45.000 fue exitoso.")
+        val entra = lado("com.nu.production", "Recibiste 45.000,00 en tu cuenta. Te llegó dinero.", 1_000)
+        assertEquals(Clasificador.Pareja.ENTRE_BANCOS, Clasificador.pareja(sale, entra))
+    }
+
     @Test fun salidaYEntradaEnLaMismaApp() {
         val sale = lado(nequi, "Enviaste 45000 a mi otra cuenta")
         val entra = lado(nequi, "ANA PEREZ te envió 45000", 30_000)

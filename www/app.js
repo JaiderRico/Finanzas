@@ -328,6 +328,8 @@ async function cargar() {
   $('nRevisar').hidden = !datos.porRevisar.length;
 }
 
+let pausaHasta = 0;
+
 async function estado() {
   const e = await llamar('estado');
   $('version').textContent = `v${e.version}`;
@@ -336,7 +338,13 @@ async function estado() {
   $('p-restringido').hidden = e.acceso || e.android < 33;
   $('p-bateria').classList.toggle('listo', e.bateria);
   $('p-avisos').classList.toggle('listo', e.avisos);
-  $('estadoLector').textContent = e.conectado
+  pausaHasta = e.pausaHasta || 0;
+  $('lecturaBoton').textContent = pausaHasta ? 'Encender' : 'Apagar';
+  $('lecturaBoton').classList.toggle('sec', !pausaHasta);
+  $('lecturaTexto').textContent = !pausaHasta ? 'Leyendo tus avisos'
+    : pausaHasta < 0 ? 'Apagada hasta que la enciendas'
+      : `Apagada hasta ${new Date(pausaHasta).toLocaleString('es-CO', { weekday: 'long', hour: 'numeric', minute: '2-digit' })}`;
+  $('estadoLector').textContent = pausaHasta ? 'La lectura está apagada por ti.' : e.conectado
     ? 'La lectura está activa.'
     : e.acceso ? 'Permiso dado; conectando la lectura…' : 'La lectura está apagada.';
   $('notaFabricante').textContent = /xiaomi|redmi|poco|oppo|realme|vivo|huawei|honor/i.test(e.fabricante)
@@ -529,6 +537,20 @@ async function iniciar() {
     mensaje((await llamar('restaurarNube')).mensaje);
     refrescar();
   };
+
+  const apagar = async (hastaLasSiete) => {
+    await llamar('apagar', { hastaLasSiete });
+    $('apagar').close();
+    estado();
+  };
+  $('lecturaBoton').onclick = async () => {
+    if (!pausaHasta) return $('apagar').showModal();
+    await llamar('encender');
+    refrescar();
+  };
+  $('apSiete').onclick = () => apagar(true);
+  $('apSiempre').onclick = () => apagar(false);
+  $('apCancelar').onclick = () => $('apagar').close();
 
   $('abrirFactura').onclick = () => { $('faTexto').value = ''; $('factura').showModal(); };
   $('faCancelar').onclick = () => $('factura').close();

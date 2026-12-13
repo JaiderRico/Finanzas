@@ -35,6 +35,7 @@ class FinanzasPlugin : Plugin() {
         val version = context.packageManager.getPackageInfo(context.packageName, 0).versionName ?: "0"
         base.reclasificarSiCambio(version)
         ResumenReceiver.programar(context)
+        Pausa.programar(context)
         guardarVista(activity.intent)
     }
 
@@ -107,6 +108,18 @@ class FinanzasPlugin : Plugin() {
     }
 
     @PluginMethod
+    fun apagar(call: PluginCall) {
+        Pausa.apagar(context, call.getBoolean("hastaLasSiete", false) == true)
+        call.resolve()
+    }
+
+    @PluginMethod
+    fun encender(call: PluginCall) {
+        Pausa.encender(context)
+        call.resolve()
+    }
+
+    @PluginMethod
     fun vistaPendiente(call: PluginCall) {
         call.resolve(JSObject().put("vista", vista ?: ""))
         vista = null
@@ -148,6 +161,7 @@ class FinanzasPlugin : Plugin() {
             put("bateria", energia.isIgnoringBatteryOptimizations(context.packageName))
             put("avisos", context.getSystemService(NotificationManager::class.java).areNotificationsEnabled())
             put("servicio", VigiaService.activo)
+            put("pausaHasta", Pausa.hasta(context).let { if (it == Pausa.SIN_HORA) -1L else it })
             put("android", Build.VERSION.SDK_INT)
             put("fabricante", Build.MANUFACTURER)
             put("version", context.packageManager.getPackageInfo(context.packageName, 0).versionName)

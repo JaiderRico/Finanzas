@@ -24,6 +24,7 @@ class VigiaService : Service() {
         var activo = false
 
         fun arrancar(context: Context) {
+            if (Pausa.activa(context)) return
             try {
                 context.startForegroundService(Intent(context, VigiaService::class.java))
             } catch (e: Exception) {

@@ -4,7 +4,7 @@ package com.jaider.finanzas
 object Saldo {
     private val DICE_CREDITO = Regex("tarjeta (de )?credito|\\bt\\.? ?cred|\\bcredito\\b.{0,15}(\\*|•)")
     private val DICE_DEBITO = Regex("debito|\\bt\\.? ?deb")
-    private val SALIDA = Regex("enviaste|transferiste|transferencia (enviada|exitosa|realizada)|envio exitoso|enviamos tu")
+    private val SALIDA = Regex("enviaste|transferiste|transferencia (enviada|exitosa|realizada)|envio exitoso|enviamos tu|envio (de plata )?(por .{0,20})?(fue )?exitoso")
     private val NO_PASO = Regex("rechazad|declinad|fallid|no se realizo|no aprobad")
 
     val CUENTAS = listOf("nu", "nequi", "bancolombia", "efectivo")
