@@ -12,6 +12,7 @@ import android.os.Build
 import android.os.PowerManager
 import android.provider.Settings
 import androidx.core.app.NotificationManagerCompat
+import com.getcapacitor.JSArray
 import com.getcapacitor.JSObject
 import com.getcapacitor.PermissionState
 import com.getcapacitor.Plugin
@@ -49,6 +50,19 @@ class FinanzasPlugin : Plugin() {
     }
 
     /** La pantalla que pidió la notificación que tocaste, si hay. */
+    /** Guarda qué son unos 4 números. Sin cuenta, los olvida (y vuelve a preguntar). */
+    @PluginMethod
+    fun guardarTarjeta(call: PluginCall) {
+        val numero = call.getString("numero") ?: ""
+        if (!Regex("\\d{4}").matches(numero)) return call.reject("Número no válido")
+        val cuenta = call.getString("cuenta")
+        base.guardarTarjeta(
+            if (cuenta in Saldo.CUENTAS + "otra") Saldo.Tarjeta(numero, cuenta!!, call.getBoolean("credito", false) == true) else null,
+            numero
+        )
+        call.resolve()
+    }
+
     @PluginMethod
     fun vistaPendiente(call: PluginCall) {
         call.resolve(JSObject().put("vista", vista ?: ""))
@@ -203,6 +217,12 @@ class FinanzasPlugin : Plugin() {
             val cuentas = base.cuentas()
             cuentas.tengo?.let { put("tengo", it) }
             cuentas.debo?.let { put("debo", it) }
+            put("tarjetas", JSArray().also { a ->
+                base.tarjetas().forEach { a.put(JSObject().put("numero", it.numero).put("cuenta", it.cuenta).put("credito", it.credito)) }
+            })
+            put("tarjetasNuevas", JSArray().also { a ->
+                base.tarjetasNuevas().forEach { (n, aviso) -> a.put(JSObject().put("numero", n).put("aviso", aviso)) }
+            })
             put("saldos", JSObject().also { o -> cuentas.saldos.forEach { (c, v) -> o.put(c, v) } })
         })
     }
@@ -297,13 +317,12 @@ class FinanzasPlugin : Plugin() {
     @PluginMethod
     fun leerAjustes(call: PluginCall) {
         call.resolve(JSObject().put("cuentasPropias", base.ajuste("cuentas_propias") ?: "")
-            .put("tarjetasCredito", base.ajuste("tarjetas_credito") ?: ""))
+            )
     }
 
     @PluginMethod
     fun guardarAjustes(call: PluginCall) {
         base.guardarAjuste("cuentas_propias", call.getString("cuentasPropias") ?: "")
-        call.getString("tarjetasCredito")?.let { base.guardarAjuste("tarjetas_credito", it) }
         base.reclasificar()
         call.resolve()
     }

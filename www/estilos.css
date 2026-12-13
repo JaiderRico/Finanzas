@@ -158,3 +158,6 @@ progress { width:100%; height:8px; margin:8px 0; accent-color:var(--acento); }
 .barra span { min-width:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
 .riel { grid-column:1 / -1; height:8px; border-radius:99px; background:var(--gris-suave); }
 .riel i { display:block; height:100%; border-radius:99px; background:var(--acento); }
+.pregunta { border:1px solid var(--acento); }
+.opciones { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+.porCuenta li { align-items:center; }

@@ -59,8 +59,42 @@ class BaseDatos private constructor(context: Context) : SQLiteOpenHelper(context
     fun cuentasPropias(): List<String> =
         (ajuste("cuentas_propias") ?: "").split('\n', ',').map { it.trim() }.filter { it.isNotEmpty() }
 
-    fun tarjetasCredito(): List<String> =
-        Regex("\\d{4}").findAll(ajuste("tarjetas_credito") ?: "").map { it.value }.toList()
+    fun tarjetas(): List<Saldo.Tarjeta> {
+        val aprendidas = Saldo.leerTarjetas(ajuste("tarjetas"))
+        // Lo que se escribió a mano en la 1.6 cuenta como crédito.
+        val viejas = Regex("\\d{4}").findAll(ajuste("tarjetas_credito") ?: "").map { Saldo.Tarjeta(it.value, "nu", true) }
+        return (aprendidas + viejas).distinctBy { it.numero }
+    }
+
+    fun tarjetasCredito(): List<String> = tarjetas().filter { it.credito }.map { it.numero }
+
+    fun guardarTarjeta(t: Saldo.Tarjeta?, numero: String) {
+        val resto = tarjetas().filter { it.numero != numero }
+        guardarAjuste("tarjetas", Saldo.escribirTarjetas(resto + listOfNotNull(t)))
+        guardarAjuste("tarjetas_credito", "")
+    }
+
+    /** Números que han salido en tus avisos y la app todavía no sabe qué son: número y un aviso de ejemplo. */
+    fun tarjetasNuevas(): List<Pair<String, String>> {
+        val conocidas = tarjetas().map { it.numero }.toSet()
+        val nuevas = linkedMapOf<String, String>()
+        readableDatabase.rawQuery("SELECT titulo, texto FROM movimientos WHERE prueba=0 ORDER BY fecha DESC", null).use {
+            while (it.moveToNext()) {
+                val aviso = "${it.getString(0)}. ${it.getString(1)}"
+                for (n in Saldo.digitos(aviso)) if (n !in conocidas) nuevas.getOrPut(n) { aviso }
+            }
+        }
+        return nuevas.toList()
+    }
+
+    /** De qué cuenta es: manda el banco que avisó; si solo avisó la Billetera, lo que dijiste de la tarjeta. */
+    private fun cuentaDe(avisos: List<Pair<String, String>>, tipo: String): String {
+        if (avisos.all { it.first == Clasificador.PAQUETE_WALLET }) {
+            val numeros = avisos.flatMap { Saldo.digitos(it.second) }
+            tarjetas().firstOrNull { it.numero in numeros }?.let { return it.cuenta }
+        }
+        return Saldo.cuenta(avisos, tipo)
+    }
 
     /** El aviso y sus repetidos: paquete y texto de cada uno (la Billetera trae los dígitos de la tarjeta). */
     private fun avisos(id: Long): List<Pair<String, String>> =
@@ -124,7 +158,7 @@ class BaseDatos private constructor(context: Context) : SQLiteOpenHelper(context
                 val monto = it.getLong(2)
                 val fecha = it.getLong(4)
                 if (fecha > desdeDebo) debo = debo?.plus(Saldo.efectoDeuda(tipo, monto, credito))
-                val c = Saldo.cuenta(avisos, tipo)
+                val c = cuentaDe(avisos, tipo)
                 if (fecha <= (desde[c] ?: Long.MAX_VALUE)) continue
                 val emparejado = tipo == Clasificador.TRANSFERENCIA_PROPIA &&
                     !it.isNull(5) && it.getString(5) == Clasificador.MOTIVO_ENTRE_BANCOS

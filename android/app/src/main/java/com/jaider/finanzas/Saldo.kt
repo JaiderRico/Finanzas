@@ -31,6 +31,23 @@ object Saldo {
     fun efectoEntrePropias(monto: Long, texto: String): Long =
         if (SALIDA.containsMatchIn(Clasificador.normalizar(texto))) -monto else monto
 
+    private val DIGITOS = Regex("(?:\\*+|•+|\\bx{2,}|terminada en )\\s*(\\d{4})(?!\\d)")
+
+    /** Los "últimos 4 números" que aparecen en un aviso. */
+    fun digitos(texto: String): List<String> =
+        DIGITOS.findAll(Clasificador.normalizar(texto)).map { it.groupValues[1] }.distinct().toList()
+
+    /** Lo que respondiste sobre unos 4 números. [cuenta] puede ser "otra". */
+    data class Tarjeta(val numero: String, val cuenta: String, val credito: Boolean)
+
+    fun leerTarjetas(s: String?): List<Tarjeta> = (s ?: "").lines().mapNotNull {
+        val p = it.split('=', ':')
+        if (p.size == 3) Tarjeta(p[0], p[1], p[2] == "credito") else null
+    }
+
+    fun escribirTarjetas(lista: List<Tarjeta>): String =
+        lista.joinToString("\n") { "${it.numero}=${it.cuenta}:${if (it.credito) "credito" else "debito"}" }
+
     /** [texto] junta el aviso y sus repetidos. [tarjetas]: últimos 4 dígitos de tus tarjetas de crédito. */
     fun esCredito(texto: String, tarjetas: List<String>): Boolean {
         val t = Clasificador.normalizar(texto)

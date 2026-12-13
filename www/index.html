@@ -43,6 +43,8 @@
       <!-- Reservado para una etapa futura: deuda de la tarjeta y sobrante de la quincena. -->
       <div id="resumenFuturo" class="futuro" hidden></div>
 
+      <div id="tarjetasNuevas"></div>
+
       <div class="tarjeta cuentas">
         <div class="par">
           <div><small class="rotulo">Tengo</small><b id="tengo">—</b></div>
@@ -152,6 +154,12 @@
       </div>
 
       <div class="tarjeta">
+        <h2>Mis tarjetas y cuentas</h2>
+        <p>Los últimos 4 números que la app ya aprendió.</p>
+        <ul id="misTarjetas" class="porCuenta"></ul>
+      </div>
+
+      <div class="tarjeta">
         <h2>Resumen diario</h2>
         <p>Una notificación con lo que tienes y lo que gastaste. Puede llegar unos minutos tarde.</p>
         <label class="fila"><input id="reActivo" type="checkbox"> Enviarme el resumen</label>
@@ -164,7 +172,6 @@
         <p>Una por línea: tu nombre como sale en las transferencias, Bancolombia, Nequi… Así mover plata entre tus
            cuentas no cuenta como ingreso ni gasto.</p>
         <textarea id="cuentas" rows="4" aria-label="Mis otras cuentas"></textarea>
-        <label>Últimos 4 dígitos de tus tarjetas de crédito<input id="tarjetas" inputmode="numeric" placeholder="1234, 5678"></label>
         <button type="button" id="guardarCuentas">Guardar</button>
       </div>
 

@@ -1,7 +1,12 @@
 package com.jaider.finanzas
 
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
 import android.content.ContentValues
 import android.content.Context
+import android.content.Intent
 import java.security.MessageDigest
 
 /** Guarda un aviso: descarta repetidos, lo clasifica y enlaza los avisos dobles entre apps. */
@@ -74,8 +79,32 @@ object Registro {
         val id = db.insert("movimientos", null, v)
         if (id == -1L) return false
         base.emparejar(id)
+        if (!prueba) preguntarTarjeta(context, base, "$titulo. $texto")
         alCambiar?.invoke()
         return true
+    }
+
+    /** La primera vez que salen unos números que no conoce, pregunta qué son. */
+    private fun preguntarTarjeta(context: Context, base: BaseDatos, aviso: String) {
+        val conocidas = base.tarjetas().map { it.numero }
+        val preguntadas = (base.ajuste("tarjetas_preguntadas") ?: "").split(',')
+        val nueva = Saldo.digitos(aviso).firstOrNull { it !in conocidas && it !in preguntadas } ?: return
+        base.guardarAjuste("tarjetas_preguntadas", (preguntadas + nueva).joinToString(","))
+        val gestor = context.getSystemService(NotificationManager::class.java)
+        gestor.createNotificationChannel(NotificationChannel("tarjetas", "Tarjetas nuevas", NotificationManager.IMPORTANCE_DEFAULT))
+        val abrir = PendingIntent.getActivity(
+            context, 2, Intent(context, MainActivity::class.java).putExtra("vista", "movimientos"),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        gestor.notify(
+            nueva.toInt() + 100, Notification.Builder(context, "tarjetas")
+                .setSmallIcon(R.drawable.ic_aviso)
+                .setContentTitle("¿Qué es la terminada en $nueva?")
+                .setContentText("Toca para decirme de qué cuenta es")
+                .setContentIntent(abrir)
+                .setAutoCancel(true)
+                .build()
+        )
     }
 
     private fun sha256(s: String): String =

@@ -13,6 +13,14 @@ class SaldoTest {
         assertFalse(Saldo.esCredito("Compraste $1.000 con tu T.Deb *1234", listOf("1234")))
     }
 
+    @Test fun cuatroNumeros() {
+        assertEquals(listOf("1234"), Saldo.digitos("$1.000 con Nu ••1234"))
+        assertEquals(listOf("0000"), Saldo.digitos("con tu T.Deb *0000"))
+        assertEquals(emptyList<String>(), Saldo.digitos("Recibiste 45000 el 2026"))
+        val t = listOf(Saldo.Tarjeta("1234", "nu", true), Saldo.Tarjeta("5678", "otra", false))
+        assertEquals(t, Saldo.leerTarjetas(Saldo.escribirTarjetas(t)))
+    }
+
     @Test fun cuentas() {
         val nequi = Clasificador.PAQUETE_NEQUI
         val nu = "com.nu.production"

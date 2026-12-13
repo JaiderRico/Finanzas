@@ -218,6 +218,41 @@ async function pintarGraficas() {
   barras($('grSemana'), total ? [1, 2, 3, 4, 5, 6, 0].map((d) => [SEMANA[d], semana[d]]) : []);
 }
 
+const QUE_ES = [
+  ['Nu crédito', 'nu', true], ['Nu ahorros / débito', 'nu', false], ['Nequi', 'nequi', false],
+  ['Bancolombia débito', 'bancolombia', false], ['Bancolombia crédito', 'bancolombia', true], ['Otra (no es mía)', 'otra', false]
+];
+
+async function guardarTarjeta(datosTarjeta) {
+  await llamar('guardarTarjeta', datosTarjeta);
+  cargar();
+}
+
+function pintarTarjetas() {
+  $('tarjetasNuevas').replaceChildren(...(datos.tarjetasNuevas || []).slice(0, 1).map((t) => {
+    const caja = el('div', 'tarjeta pregunta');
+    const botones = el('div', 'opciones');
+    botones.append(...QUE_ES.map(([nombre, c, credito]) => {
+      const b = el('button', 'sec', nombre);
+      b.type = 'button';
+      b.onclick = () => guardarTarjeta({ numero: t.numero, cuenta: c, credito });
+      return b;
+    }));
+    caja.append(el('h2', '', `¿Qué es la terminada en ${t.numero}?`), el('p', 'nota', t.aviso), botones);
+    return caja;
+  }));
+  const lista = (datos.tarjetas || []).map((t) => {
+    const li = el('li');
+    const quitar = el('button', 'sec', 'Cambiar');
+    quitar.type = 'button';
+    quitar.onclick = () => guardarTarjeta({ numero: t.numero });
+    const que = QUE_ES.find(([, c, cr]) => c === t.cuenta && cr === t.credito);
+    li.append(el('span', '', `•• ${t.numero} · ${que ? que[0] : t.cuenta}`), quitar);
+    return li;
+  });
+  $('misTarjetas').replaceChildren(...(lista.length ? lista : [el('li', 'nota', 'Todavía ninguno. Te pregunto cuando salga uno.')]));
+}
+
 function pintarDona() {
   const compras = datos.lista.filter((m) => m.tipo === 'compra' && cuenta(m) && m.monto > 0);
   if (compras.length < 2) {
@@ -282,6 +317,7 @@ async function cargar() {
     li.append(el('span', '', n), el('b', '', `${saldos[c] < 0 ? '−' : ''}${pesos.format(Math.abs(saldos[c]))}`));
     return li;
   }));
+  pintarTarjetas();
   pintarGraficas().catch(() => {});
   pintarDona();
   pintarLista($('lista'), datos.lista,
@@ -495,9 +531,8 @@ async function iniciar() {
 
   const ajustes = await llamar('leerAjustes');
   $('cuentas').value = ajustes.cuentasPropias;
-  $('tarjetas').value = ajustes.tarjetasCredito || '';
   $('guardarCuentas').onclick = async () => {
-    await llamar('guardarAjustes', { cuentasPropias: $('cuentas').value, tarjetasCredito: $('tarjetas').value });
+    await llamar('guardarAjustes', { cuentasPropias: $('cuentas').value });
     mensaje('Guardado');
     cargar();
   };
