@@ -1,9 +1,8 @@
-## Finanzas 1.6.0 — Cuánto tienes y cuánto debes
+## Finanzas 1.7.0 — Saldo por cuenta, gráficas y resumen diario
 
-- Arriba aparece **Tengo** y **Debo en la tarjeta**. Con **Ajustar** escribes lo que ves hoy y la app lo va actualizando.
-- Las compras a crédito suben la deuda y no restan de lo que tienes hasta que pagas la tarjeta. Si una quedó mal, tócala y marca o desmarca **Pagado con tarjeta de crédito**.
-- **Anotar**: ingresos y gastos en efectivo.
-- En **Ajustes** puedes poner los últimos 4 dígitos de tu tarjeta de crédito para que la reconozca sola.
+- Arriba ves el total y cuánto hay en **Nu, Nequi, Bancolombia y Efectivo**.
+- Pestaña **Gráficas**: gasto del mes frente al anterior, por día, días y comercios donde más gastaste, y por día de la semana.
+- **Resumen diario** a las 8 p. m.: lo que tienes, lo gastado y lo que debes. En Ajustes cambias la hora o lo apagas.
 
 ### Cómo aplicarlo
-Abre Finanzas, toca el aviso morado (o **Ajustes → Actualizaciones → Buscar actualización**) y confirma. Luego toca **Ajustar** y escribe tus valores. No hay nada que hacer en Termux.
+Actualiza desde el aviso morado. Luego toca **Ajustar** y escribe lo que hay hoy en cada cuenta (pon 0 en las vacías). El total que habías escrito queda como Nu: corrígelo. No hay que hacer nada en Termux ni pedir permisos nuevos.

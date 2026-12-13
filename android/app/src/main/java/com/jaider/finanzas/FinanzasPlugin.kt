@@ -33,6 +33,45 @@ class FinanzasPlugin : Plugin() {
         Registro.alCambiar = { notifyListeners("cambio", JSObject()) }
         val version = context.packageManager.getPackageInfo(context.packageName, 0).versionName ?: "0"
         base.reclasificarSiCambio(version)
+        ResumenReceiver.programar(context)
+        guardarVista(activity.intent)
+    }
+
+    private var vista: String? = null
+
+    private fun guardarVista(intent: Intent?) {
+        intent?.getStringExtra("vista")?.let { vista = it; intent.removeExtra("vista") }
+    }
+
+    override fun handleOnNewIntent(intent: Intent) {
+        super.handleOnNewIntent(intent)
+        guardarVista(intent)
+    }
+
+    /** La pantalla que pidió la notificación que tocaste, si hay. */
+    @PluginMethod
+    fun vistaPendiente(call: PluginCall) {
+        call.resolve(JSObject().put("vista", vista ?: ""))
+        vista = null
+    }
+
+    @PluginMethod
+    fun leerResumen(call: PluginCall) {
+        call.resolve(JSObject().put("activo", ResumenReceiver.activo(context)).put("hora", ResumenReceiver.hora(context)))
+    }
+
+    @PluginMethod
+    fun guardarResumen(call: PluginCall) {
+        base.guardarAjuste("resumen_activo", if (call.getBoolean("activo", true) == true) "1" else "0")
+        base.guardarAjuste("resumen_hora", (call.getInt("hora", 20) ?: 20).coerceIn(0, 23).toString())
+        ResumenReceiver.programar(context)
+        call.resolve()
+    }
+
+    @PluginMethod
+    fun probarResumen(call: PluginCall) {
+        ResumenReceiver.mostrar(context)
+        call.resolve()
     }
 
     override fun handleOnResume() {
@@ -161,9 +200,10 @@ class FinanzasPlugin : Plugin() {
         call.resolve(JSObject().apply {
             put("lista", base.marcarCredito(base.listar(desde, hasta)))
             put("porRevisar", base.marcarCredito(base.porRevisar()))
-            val (tengo, debo) = base.cuentas()
-            tengo?.let { put("tengo", it) }
-            debo?.let { put("debo", it) }
+            val cuentas = base.cuentas()
+            cuentas.tengo?.let { put("tengo", it) }
+            cuentas.debo?.let { put("debo", it) }
+            put("saldos", JSObject().also { o -> cuentas.saldos.forEach { (c, v) -> o.put(c, v) } })
         })
     }
 
@@ -191,7 +231,7 @@ class FinanzasPlugin : Plugin() {
     @PluginMethod
     fun fijarSaldo(call: PluginCall) {
         val ahora = System.currentTimeMillis().toString()
-        for ((campo, clave) in listOf("tengo" to "saldo", "debo" to "deuda")) {
+        for ((campo, clave) in Saldo.CUENTAS.map { it to "saldo_$it" } + ("debo" to "deuda")) {
             if (!call.data.has(campo)) continue
             val valor = call.data.optLong(campo, -1)
             if (valor < 0) return call.reject("Escribe un valor válido")

@@ -156,6 +156,68 @@ function suma(tipo) {
   return datos.lista.filter((m) => m.tipo === tipo && cuenta(m)).reduce((t, m) => t + (m.monto || 0), 0);
 }
 
+const CUENTAS = { nu: 'Nu', nequi: 'Nequi', bancolombia: 'Bancolombia', efectivo: 'Efectivo' };
+const SEMANA = ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado'];
+
+// Barras horizontales: [nombre, valor], ya en el orden en que se muestran.
+function barras(destino, filas) {
+  if (!filas.some(([, v]) => v > 0)) return destino.replaceChildren(el('p', 'nota', 'Sin gastos en este mes.'));
+  const max = Math.max(...filas.map(([, v]) => v));
+  destino.replaceChildren(...filas.map(([nombre, v]) => {
+    const fila = el('div', 'barra');
+    const riel = el('div', 'riel');
+    const relleno = el('i');
+    relleno.style.width = `${(v / max) * 100}%`;
+    riel.append(relleno);
+    fila.append(el('span', '', nombre), el('b', '', pesos.format(v)), riel);
+    return fila;
+  }));
+}
+
+async function pintarGraficas() {
+  const del = mes;
+  const antes = await llamar('movimientos', { desde: new Date(del.getFullYear(), del.getMonth() - 1, 1).getTime(), hasta: del.getTime() });
+  if (del !== mes) return;
+  const esGasto = (m) => m.tipo === 'compra' && cuenta(m) && m.monto > 0;
+  const compras = datos.lista.filter(esGasto);
+  const total = compras.reduce((t, m) => t + m.monto, 0);
+  const previo = antes.lista.filter(esGasto).reduce((t, m) => t + m.monto, 0);
+  $('grMes').textContent = $('mesNombre').textContent;
+  $('grTotal').textContent = pesos.format(total);
+  $('grCompara').textContent = previo
+    ? `${pesos.format(Math.abs(total - previo))} ${total > previo ? 'más' : 'menos'} que el mes anterior (${pesos.format(previo)}).`
+    : 'No hay gastos del mes anterior para comparar.';
+
+  const dias = new Array(new Date(del.getFullYear(), del.getMonth() + 1, 0).getDate()).fill(0);
+  const semana = new Array(7).fill(0);
+  const comercios = new Map();
+  for (const m of compras) {
+    const d = new Date(m.fecha);
+    dias[d.getDate() - 1] += m.monto;
+    semana[d.getDay()] += m.monto;
+    const nombre = (m.comercio || 'Sin comercio').trim();
+    const previo = comercios.get(nombre.toLowerCase()) || [nombre, 0];
+    previo[1] += m.monto;
+    comercios.set(nombre.toLowerCase(), previo);
+  }
+  const max = Math.max(...dias, 1);
+  const nombreDelDia = (i) => `${SEMANA[new Date(del.getFullYear(), del.getMonth(), i + 1).getDay()]} ${i + 1}`;
+  $('grDia').textContent = 'Toca una barra para ver el día.';
+  $('grDias').replaceChildren(...dias.map((v, i) => {
+    const b = el('button', 'columna');
+    b.type = 'button';
+    b.setAttribute('aria-label', `${nombreDelDia(i)}: ${pesos.format(v)}`);
+    const relleno = el('i');
+    relleno.style.height = `${(v / max) * 100}%`;
+    b.append(relleno);
+    b.onclick = () => ($('grDia').textContent = `${nombreDelDia(i)}: ${pesos.format(v)}`);
+    return b;
+  }));
+  barras($('grTop'), dias.map((v, i) => [nombreDelDia(i), v]).filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1]).slice(0, 3));
+  barras($('grComercios'), [...comercios.values()].sort((a, b) => b[1] - a[1]).slice(0, 8));
+  barras($('grSemana'), total ? [1, 2, 3, 4, 5, 6, 0].map((d) => [SEMANA[d], semana[d]]) : []);
+}
+
 function pintarDona() {
   const compras = datos.lista.filter((m) => m.tipo === 'compra' && cuenta(m) && m.monto > 0);
   if (compras.length < 2) {
@@ -214,6 +276,13 @@ async function cargar() {
   $('totTarjeta').textContent = pesos.format(suma('pago_tarjeta'));
   $('tengo').textContent = datos.tengo == null ? '—' : `${datos.tengo < 0 ? '−' : ''}${pesos.format(Math.abs(datos.tengo))}`;
   $('debo').textContent = datos.debo == null ? '—' : pesos.format(datos.debo);
+  const saldos = datos.saldos || {};
+  $('porCuenta').replaceChildren(...Object.entries(CUENTAS).filter(([c]) => saldos[c] != null).map(([c, n]) => {
+    const li = el('li');
+    li.append(el('span', '', n), el('b', '', `${saldos[c] < 0 ? '−' : ''}${pesos.format(Math.abs(saldos[c]))}`));
+    return li;
+  }));
+  pintarGraficas().catch(() => {});
   pintarDona();
   pintarLista($('lista'), datos.lista,
     ['Sin movimientos este mes', 'Cuando tu banco avise una compra, aparece aquí sola.'], { totales: true });
@@ -261,7 +330,7 @@ function editar(m) {
   $('editor').showModal();
 }
 
-const TITULOS = { movimientos: 'Finanzas', revisar: 'Por revisar', ajustes: 'Ajustes' };
+const TITULOS = { movimientos: 'Finanzas', graficas: 'Gráficas', revisar: 'Por revisar', ajustes: 'Ajustes' };
 
 function ver(vista) {
   for (const s of document.querySelectorAll('main > section')) s.hidden = s.id !== `v-${vista}`;
@@ -273,6 +342,7 @@ function ver(vista) {
 function refrescar() {
   estado();
   cargar();
+  llamar('vistaPendiente').then((r) => r && r.vista && TITULOS[r.vista] && ver(r.vista));
 }
 
 // ---- Actualización automática: mira los Releases y deja instalar con un toque ----
@@ -356,12 +426,13 @@ async function iniciar() {
   $('mesAntes').onclick = () => { mes = new Date(mes.getFullYear(), mes.getMonth() - 1, 1); cargar(); };
   $('mesDespues').onclick = () => { mes = new Date(mes.getFullYear(), mes.getMonth() + 1, 1); cargar(); };
 
-  $('abrirSaldo').onclick = () => { $('saTengo').value = ''; $('saDebo').value = ''; $('saldo').showModal(); };
+  const CAMPOS = [...Object.keys(CUENTAS), 'debo'];
+  $('abrirSaldo').onclick = () => { for (const c of CAMPOS) $(`sa-${c}`).value = ''; $('saldo').showModal(); };
   $('saCancelar').onclick = () => $('saldo').close();
   $('saGuardar').onclick = async () => {
     const args = {};
-    for (const [campo, id] of [['tengo', 'saTengo'], ['debo', 'saDebo']]) {
-      const v = $(id).value.trim();
+    for (const campo of CAMPOS) {
+      const v = $(`sa-${campo}`).value.trim();
       if (v !== '') args[campo] = Math.round(Number(v));
     }
     await llamar('fijarSaldo', args);
@@ -379,6 +450,16 @@ async function iniciar() {
     $('nuevo').close();
     cargar();
   };
+
+  $('grAntes').onclick = $('mesAntes').onclick;
+  $('grDespues').onclick = $('mesDespues').onclick;
+  for (let h = 0; h < 24; h++) $('reHora').append(new Option(`${h % 12 || 12} ${h < 12 ? 'a. m.' : 'p. m.'}`, h));
+  const resumen = await llamar('leerResumen');
+  $('reActivo').checked = resumen.activo;
+  $('reHora').value = resumen.hora;
+  $('reActivo').onchange = $('reHora').onchange = () =>
+    llamar('guardarResumen', { activo: $('reActivo').checked, hora: Number($('reHora').value) }).then(() => mensaje('Guardado'));
+  $('reProbar').onclick = () => llamar('probarResumen');
 
   $('abrirFactura').onclick = () => { $('faTexto').value = ''; $('factura').showModal(); };
   $('faCancelar').onclick = () => $('factura').close();

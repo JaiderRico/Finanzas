@@ -7,6 +7,30 @@ object Saldo {
     private val SALIDA = Regex("enviaste|transferiste|transferencia (enviada|exitosa|realizada)|envio exitoso|enviamos tu")
     private val NO_PASO = Regex("rechazad|declinad|fallid|no se realizo|no aprobad")
 
+    val CUENTAS = listOf("nu", "nequi", "bancolombia", "efectivo")
+
+    /** De qué cuenta es un movimiento, según quién avisó ([avisos]: paquete y texto). */
+    fun cuenta(avisos: List<Pair<String, String>>, tipo: String): String {
+        val bancos = avisos.mapNotNull { (paquete, _) ->
+            when {
+                paquete == Clasificador.PAQUETE_NEQUI -> "nequi"
+                paquete == Clasificador.PAQUETE_BANCOLOMBIA -> "bancolombia"
+                paquete.startsWith("com.nu.") -> "nu"
+                else -> null
+            }
+        }
+        // Un pago de tarjeta sale del otro banco, no de Nu, si ese también avisó.
+        if (tipo == Clasificador.PAGO_TARJETA) bancos.firstOrNull { it != "nu" }?.let { return it }
+        bancos.firstOrNull()?.let { return it }
+        val wallet = avisos.firstOrNull { it.first == Clasificador.PAQUETE_WALLET } ?: return "efectivo"
+        val t = Clasificador.normalizar(wallet.second)
+        return CUENTAS.firstOrNull { it != "efectivo" && t.contains(Regex("\\b$it\\b")) } ?: "nu"
+    }
+
+    /** Plata movida entre tus cuentas (avisos ya emparejados): resta en la que sale y suma en la que entra. */
+    fun efectoEntrePropias(monto: Long, texto: String): Long =
+        if (SALIDA.containsMatchIn(Clasificador.normalizar(texto))) -monto else monto
+
     /** [texto] junta el aviso y sus repetidos. [tarjetas]: últimos 4 dígitos de tus tarjetas de crédito. */
     fun esCredito(texto: String, tarjetas: List<String>): Boolean {
         val t = Clasificador.normalizar(texto)

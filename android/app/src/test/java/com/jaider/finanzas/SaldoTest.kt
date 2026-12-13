@@ -13,6 +13,17 @@ class SaldoTest {
         assertFalse(Saldo.esCredito("Compraste $1.000 con tu T.Deb *1234", listOf("1234")))
     }
 
+    @Test fun cuentas() {
+        val nequi = Clasificador.PAQUETE_NEQUI
+        val nu = "com.nu.production"
+        assertEquals("nequi", Saldo.cuenta(listOf(nequi to ""), Clasificador.COMPRA))
+        assertEquals("nequi", Saldo.cuenta(listOf(nu to "", nequi to ""), Clasificador.PAGO_TARJETA))
+        assertEquals("nu", Saldo.cuenta(listOf(Clasificador.PAQUETE_WALLET to "$1.000 con Nu"), Clasificador.COMPRA))
+        assertEquals("efectivo", Saldo.cuenta(listOf("manual" to ""), Clasificador.INGRESO))
+        assertEquals(-500L, Saldo.efectoEntrePropias(500, "Enviaste 500"))
+        assertEquals(500L, Saldo.efectoEntrePropias(500, "Recibiste 500"))
+    }
+
     @Test fun deuda() {
         assertEquals(500L, Saldo.efectoDeuda(Clasificador.COMPRA, 500, true))
         assertEquals(0L, Saldo.efectoDeuda(Clasificador.COMPRA, 500, false))

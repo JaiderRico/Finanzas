@@ -62,16 +62,18 @@ class BaseDatos private constructor(context: Context) : SQLiteOpenHelper(context
     fun tarjetasCredito(): List<String> =
         Regex("\\d{4}").findAll(ajuste("tarjetas_credito") ?: "").map { it.value }.toList()
 
-    /** El texto del aviso junto con el de sus repetidos (la Billetera trae los dígitos de la tarjeta). */
-    private fun textoCompleto(id: Long): String =
+    /** El aviso y sus repetidos: paquete y texto de cada uno (la Billetera trae los dígitos de la tarjeta). */
+    private fun avisos(id: Long): List<Pair<String, String>> =
         readableDatabase.rawQuery(
-            "SELECT titulo, texto FROM movimientos WHERE id=? OR duplicado_de=?",
+            "SELECT paquete, titulo, texto FROM movimientos WHERE id=? OR duplicado_de=? ORDER BY id",
             arrayOf(id.toString(), id.toString())
         ).use {
-            val s = StringBuilder()
-            while (it.moveToNext()) s.append(it.getString(0)).append(". ").append(it.getString(1)).append(". ")
-            s.toString()
+            val lista = mutableListOf<Pair<String, String>>()
+            while (it.moveToNext()) lista += it.getString(0) to "${it.getString(1)}. ${it.getString(2)}"
+            lista
         }
+
+    private fun textoCompleto(id: Long): String = avisos(id).joinToString(". ") { it.second }
 
     /** Pone en cada movimiento si se pagó con crédito. */
     fun marcarCredito(lista: JSONArray): JSONArray {
@@ -85,32 +87,61 @@ class BaseDatos private constructor(context: Context) : SQLiteOpenHelper(context
         return lista
     }
 
+    class Cuentas(val saldos: Map<String, Long>, val debo: Long?) {
+        val tengo: Long? get() = if (saldos.isEmpty()) null else saldos.values.sum()
+    }
+
     /**
-     * Lo que escribiste que tenías y que debías en la tarjeta, al día con lo que ha pasado desde
-     * entonces. Null en lo que no has escrito.
+     * Lo que escribiste que tenías en cada cuenta y que debías en la tarjeta, al día con lo que ha
+     * pasado desde entonces. Solo aparecen las cuentas que has escrito.
      */
-    fun cuentas(): Pair<Long?, Long?> {
-        var tengo = ajuste("saldo_base")?.toLongOrNull()
+    fun cuentas(): Cuentas {
+        val saldos = mutableMapOf<String, Long>()
+        val desde = mutableMapOf<String, Long>()
+        for (c in Saldo.CUENTAS) {
+            var base = ajuste("saldo_${c}_base")?.toLongOrNull()
+            var fecha = ajuste("saldo_${c}_fecha")?.toLongOrNull()
+            if (base == null && c == "nu") {
+                // Versión 1.6: había un solo total.
+                base = ajuste("saldo_base")?.toLongOrNull()
+                fecha = ajuste("saldo_fecha")?.toLongOrNull()
+            }
+            if (base != null && fecha != null) { saldos[c] = base; desde[c] = fecha }
+        }
         var debo = ajuste("deuda_base")?.toLongOrNull()
-        val desdeTengo = ajuste("saldo_fecha")?.toLongOrNull() ?: Long.MAX_VALUE
         val desdeDebo = ajuste("deuda_fecha")?.toLongOrNull() ?: Long.MAX_VALUE
+        val inicio = minOf(desde.values.minOrNull() ?: Long.MAX_VALUE, desdeDebo)
         val tarjetas = tarjetasCredito()
         readableDatabase.rawQuery(
-            "SELECT id, tipo, monto, credito, fecha FROM movimientos WHERE fecha>? AND monto IS NOT NULL AND duplicado_de IS NULL AND prueba=0",
-            arrayOf(minOf(desdeTengo, desdeDebo).toString())
+            "SELECT id, tipo, monto, credito, fecha, motivo FROM movimientos WHERE fecha>? AND monto IS NOT NULL AND duplicado_de IS NULL AND prueba=0",
+            arrayOf(inicio.toString())
         ).use {
             while (it.moveToNext()) {
-                val texto = textoCompleto(it.getLong(0))
+                val avisos = avisos(it.getLong(0))
+                val texto = avisos.joinToString(". ") { a -> a.second }
                 val credito = if (it.isNull(3)) Saldo.esCredito(texto, tarjetas) else it.getLong(3) == 1L
                 val tipo = it.getString(1)
                 val monto = it.getLong(2)
                 val fecha = it.getLong(4)
-                if (fecha > desdeTengo) tengo = tengo?.plus(Saldo.efecto(tipo, monto, texto, credito))
                 if (fecha > desdeDebo) debo = debo?.plus(Saldo.efectoDeuda(tipo, monto, credito))
+                val c = Saldo.cuenta(avisos, tipo)
+                if (fecha <= (desde[c] ?: Long.MAX_VALUE)) continue
+                val emparejado = tipo == Clasificador.TRANSFERENCIA_PROPIA &&
+                    !it.isNull(5) && it.getString(5) == Clasificador.MOTIVO_ENTRE_BANCOS
+                val efecto = if (emparejado) Saldo.efectoEntrePropias(monto, texto)
+                else Saldo.efecto(tipo, monto, texto, credito)
+                saldos[c] = saldos.getValue(c) + efecto
             }
         }
-        return tengo to debo?.coerceAtLeast(0)
+        return Cuentas(saldos, debo?.coerceAtLeast(0))
     }
+
+    /** Lo gastado en compras entre dos momentos. */
+    fun gastado(desde: Long, hasta: Long): Long =
+        readableDatabase.rawQuery(
+            "SELECT IFNULL(SUM(monto),0) FROM movimientos WHERE tipo='compra' AND duplicado_de IS NULL AND prueba=0 AND fecha>=? AND fecha<?",
+            arrayOf(desde.toString(), hasta.toString())
+        ).use { it.moveToFirst(); it.getLong(0) }
 
     fun listar(desde: Long, hasta: Long): JSONArray =
         readableDatabase.rawQuery(

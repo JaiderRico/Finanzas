@@ -44,6 +44,8 @@
                 android:value="Registro continuo de gastos a partir de las notificaciones bancarias del usuario" />
         </service>
 
+        <receiver android:name=".ResumenReceiver" android:exported="false" />
+
         <receiver android:name=".ArranqueReceiver" android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.BOOT_COMPLETED" />

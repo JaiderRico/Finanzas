@@ -16,6 +16,7 @@
     <symbol id="i-transferencia_propia" viewBox="0 0 24 24"><path d="M4 8h15M15 4l4 4-4 4M20 16H5M9 12l-4 4 4 4"/></symbol>
     <symbol id="i-otro" viewBox="0 0 24 24"><path d="M9 9a3 3 0 1 1 4.5 2.6c-1 .6-1.5 1.2-1.5 2.4M12 18h.01"/></symbol>
     <symbol id="i-lista" viewBox="0 0 24 24"><path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01"/></symbol>
+    <symbol id="i-grafica" viewBox="0 0 24 24"><path d="M5 20V11M12 20V4M19 20v-6"/></symbol>
     <symbol id="i-revisar" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8 12l3 3 5-6"/></symbol>
     <symbol id="i-ajustes" viewBox="0 0 24 24"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></symbol>
     <symbol id="i-izq" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></symbol>
@@ -47,6 +48,7 @@
           <div><small class="rotulo">Tengo</small><b id="tengo">—</b></div>
           <div><small class="rotulo">Debo en la tarjeta</small><b id="debo">—</b></div>
         </div>
+        <ul id="porCuenta" class="porCuenta"></ul>
         <div class="botones">
           <button type="button" id="abrirSaldo" class="sec">Ajustar</button>
           <button type="button" id="abrirNuevo">Anotar</button>
@@ -76,6 +78,27 @@
       <button type="button" id="abrirFactura" class="sec ancho">Pegar factura</button>
 
       <div id="lista"></div>
+    </section>
+
+    <section id="v-graficas" hidden>
+      <div class="tarjeta">
+        <div class="mes">
+          <button type="button" id="grAntes" class="redondo" aria-label="Mes anterior"><svg class="icono"><use href="#i-izq"/></svg></button>
+          <strong id="grMes"></strong>
+          <button type="button" id="grDespues" class="redondo" aria-label="Mes siguiente"><svg class="icono"><use href="#i-der"/></svg></button>
+        </div>
+        <small class="rotulo">Gastado en el mes</small>
+        <div id="grTotal" class="balance"></div>
+        <p id="grCompara" class="nota"></p>
+      </div>
+      <div class="tarjeta">
+        <h2>Gasto por día</h2>
+        <div id="grDias" class="columnas"></div>
+        <p id="grDia" class="nota"></p>
+      </div>
+      <div class="tarjeta"><h2>Días que más gastaste</h2><div id="grTop"></div></div>
+      <div class="tarjeta"><h2>En qué gastaste más</h2><div id="grComercios"></div></div>
+      <div class="tarjeta"><h2>Por día de la semana</h2><div id="grSemana"></div></div>
     </section>
 
     <section id="v-revisar" hidden>
@@ -129,6 +152,14 @@
       </div>
 
       <div class="tarjeta">
+        <h2>Resumen diario</h2>
+        <p>Una notificación con lo que tienes y lo que gastaste. Puede llegar unos minutos tarde.</p>
+        <label class="fila"><input id="reActivo" type="checkbox"> Enviarme el resumen</label>
+        <label>Hora<select id="reHora"></select></label>
+        <button type="button" id="reProbar" class="sec">Ver ahora</button>
+      </div>
+
+      <div class="tarjeta">
         <h2>Mis otras cuentas</h2>
         <p>Una por línea: tu nombre como sale en las transferencias, Bancolombia, Nequi… Así mover plata entre tus
            cuentas no cuenta como ingreso ni gasto.</p>
@@ -161,6 +192,7 @@
 
   <nav>
     <button type="button" data-vista="movimientos" class="activa"><svg class="icono"><use href="#i-lista"/></svg>Movimientos</button>
+    <button type="button" data-vista="graficas"><svg class="icono"><use href="#i-grafica"/></svg>Gráficas</button>
     <button type="button" data-vista="revisar"><svg class="icono"><use href="#i-revisar"/></svg>Revisar<span id="nRevisar" class="globo" hidden></span></button>
     <button type="button" data-vista="ajustes"><svg class="icono"><use href="#i-ajustes"/></svg>Ajustes</button>
   </nav>
@@ -202,8 +234,11 @@
       <div class="asa" aria-hidden="true"></div>
       <h2 id="saTitulo">¿Cuánto hay hoy?</h2>
       <p>Escribe lo que ves en tus cuentas ahora. Deja vacío lo que no quieras cambiar.</p>
-      <label>Tengo (cuentas y efectivo)<input id="saTengo" type="number" inputmode="numeric" min="0" step="1"></label>
-      <label>Debo en la tarjeta<input id="saDebo" type="number" inputmode="numeric" min="0" step="1"></label>
+      <label>Nu (ahorros y Cajitas)<input id="sa-nu" type="number" inputmode="numeric" min="0" step="1"></label>
+      <label>Nequi<input id="sa-nequi" type="number" inputmode="numeric" min="0" step="1"></label>
+      <label>Bancolombia<input id="sa-bancolombia" type="number" inputmode="numeric" min="0" step="1"></label>
+      <label>Efectivo<input id="sa-efectivo" type="number" inputmode="numeric" min="0" step="1"></label>
+      <label>Debo en la tarjeta<input id="sa-debo" type="number" inputmode="numeric" min="0" step="1"></label>
       <div class="botones">
         <button type="button" id="saCancelar" class="sec">Cancelar</button>
         <button type="button" id="saGuardar">Guardar</button>
