@@ -20,6 +20,7 @@
     <symbol id="i-ajustes" viewBox="0 0 24 24"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></symbol>
     <symbol id="i-izq" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></symbol>
     <symbol id="i-der" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></symbol>
+    <symbol id="i-descarga" viewBox="0 0 24 24"><path d="M12 4v11M7 11l5 5 5-5M5 20h14"/></symbol>
     <symbol id="i-alerta" viewBox="0 0 24 24"><path d="M12 4l9 16H3L12 4z"/><path d="M12 10v4M12 17h.01"/></symbol>
   </svg>
 
@@ -32,6 +33,10 @@
     <section id="v-movimientos">
       <button type="button" id="alerta" class="alerta" hidden>
         <svg class="icono"><use href="#i-alerta"/></svg><span id="alertaTexto"></span><svg class="icono"><use href="#i-der"/></svg>
+      </button>
+
+      <button type="button" id="avisoActualizar" class="alerta nueva" hidden>
+        <svg class="icono"><use href="#i-descarga"/></svg><span id="avisoActualizarTexto"></span><svg class="icono"><use href="#i-der"/></svg>
       </button>
 
       <!-- Reservado para una etapa futura: deuda de la tarjeta y sobrante de la quincena. -->
@@ -99,6 +104,16 @@
         </ol>
         <p id="estadoLector" class="nota"></p>
       </details>
+
+      <div class="tarjeta" id="tarjetaActualizar">
+        <h2>Actualizaciones</h2>
+        <p id="estadoActualizar">Versión instalada: <b id="versionActual"></b>.</p>
+        <progress id="progresoActualizar" max="100" value="0" hidden></progress>
+        <div class="botones">
+          <button type="button" id="buscarActualizar" class="sec">Buscar actualización</button>
+          <button type="button" id="instalarActualizar" hidden>Actualizar</button>
+        </div>
+      </div>
 
       <div class="tarjeta">
         <h2>Mis otras cuentas</h2>

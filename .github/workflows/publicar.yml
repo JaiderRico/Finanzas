@@ -4,7 +4,7 @@ name: Publicar APK
 
 on:
   push:
-    branches: [main, 'etapa-*']
+    branches: [main, 'etapa-*', 'diseno-*', 'actualizacion-*']
     paths: ['android/**', 'www/**', 'herramientas/**', 'package*.json', 'capacitor.config.json', 'version.txt', 'notas.md', '.github/workflows/publicar.yml']
   workflow_dispatch:
     inputs:

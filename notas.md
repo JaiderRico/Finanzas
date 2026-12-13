@@ -1,13 +1,12 @@
-## Finanzas 1.2.0 — Nuevo diseño
+## Finanzas 1.3.0 — Se actualiza sola
 
-Solo cambia cómo se ve. La lectura y la clasificación de avisos siguen igual.
+Desde esta versión, la app revisa sola si hay una versión nueva y te deja instalarla con un toque.
 
-- Arriba, el **balance del mes** en grande, con gastos, ingresos y pagos de tarjeta.
-- Gráfica **«En qué se fue»**: los 5 comercios con más gasto y «Otros».
-- Movimientos agrupados por día, con el total de cada día y un ícono según el tipo.
-- Los dudosos llevan un punto ámbar y la palabra **Revisar**.
-- Al tocar un movimiento, el editor sube desde abajo.
-- Barra inferior: Movimientos, Revisar y Ajustes. Los permisos ahora están dentro de Ajustes; si falta alguno, sale un aviso ámbar arriba.
+- Al abrirla (máximo cada 6 horas) mira si hay un Release más nuevo. Si lo hay, sale un aviso morado arriba en Movimientos.
+- En **Ajustes → Actualizaciones** puedes tocar **Buscar actualización** cuando quieras.
+- Al tocar **Actualizar** descarga el APK y abre el instalador de Android; solo confirmas. Android no deja instalar en silencio.
+- Solo instala si el archivo está firmado con la misma llave de Finanzas.
+- Tus datos y permisos se conservan.
 
 ### Cómo aplicarlo
-Descarga **Finanzas.apk** e instálalo encima de la que tienes. Tus datos y permisos se conservan.
+Esta vez sí: descarga **Finanzas.apk** de este Release e instálalo encima, a mano. La primera vez que toques **Actualizar**, Android te lleva a una pantalla para activar **Permitir de esta fuente**; actívalo y vuelve. Desde la siguiente versión ya no hace falta bajar nada a mano.

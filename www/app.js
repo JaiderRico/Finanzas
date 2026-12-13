@@ -223,6 +223,7 @@ async function cargar() {
 async function estado() {
   const e = await llamar('estado');
   $('version').textContent = `v${e.version}`;
+  if (!hayNueva) $('versionActual').textContent = e.version;
   $('p-acceso').classList.toggle('listo', e.acceso);
   $('p-restringido').hidden = e.acceso || e.android < 33;
   $('p-bateria').classList.toggle('listo', e.bateria);
@@ -268,6 +269,61 @@ function ver(vista) {
 function refrescar() {
   estado();
   cargar();
+}
+
+// ---- Actualización automática: mira los Releases y deja instalar con un toque ----
+const REVISION_CADA_MS = 6 * 60 * 60 * 1000;
+let hayNueva = null;
+
+function mostrarNueva(r) {
+  hayNueva = r && r.hay ? r : null;
+  $('avisoActualizar').hidden = !hayNueva;
+  $('instalarActualizar').hidden = !hayNueva;
+  $('versionActual').textContent = (r && r.actual) || $('versionActual').textContent;
+  if (hayNueva) {
+    $('avisoActualizarTexto').textContent = `Hay una versión nueva (${hayNueva.version}). Toca para actualizar.`;
+    $('estadoActualizar').textContent = `Versión nueva disponible: ${hayNueva.version}. Tienes la ${r.actual}.`;
+  } else if (r) {
+    $('estadoActualizar').textContent = `Estás al día: versión ${r.actual}.`;
+  }
+}
+
+async function buscarActualizacion(avisar) {
+  try {
+    const r = await api.buscarActualizacion();
+    try { localStorage.setItem('ultimaRevision', String(Date.now())); } catch (e) { /* sin almacenamiento */ }
+    mostrarNueva(r);
+    if (avisar && !r.hay) mensaje('Ya tienes la última versión');
+  } catch (e) {
+    if (avisar) mensaje('No pude buscar: revisa tu internet');
+  }
+}
+
+function revisarSiToca() {
+  let ultima = 0;
+  try { ultima = Number(localStorage.getItem('ultimaRevision')) || 0; } catch (e) { /* sin almacenamiento */ }
+  if (Date.now() - ultima > REVISION_CADA_MS) buscarActualizacion(false);
+}
+
+async function instalarActualizacion() {
+  if (!hayNueva) return;
+  const barra = $('progresoActualizar');
+  barra.value = 0;
+  barra.hidden = false;
+  $('instalarActualizar').disabled = true;
+  try {
+    const r = await api.instalarActualizacion();
+    if (r && r.permiso === false) {
+      mensaje('Activa «Permitir de esta fuente», vuelve y toca Actualizar otra vez');
+    } else {
+      $('estadoActualizar').textContent = 'Confirma la instalación en la pantalla de Android.';
+    }
+  } catch (e) {
+    mensaje(e.message || 'No pude actualizar');
+  } finally {
+    barra.hidden = true;
+    $('instalarActualizar').disabled = false;
+  }
 }
 
 async function iniciar() {
@@ -343,9 +399,14 @@ async function iniciar() {
     mensaje('Copiado');
   };
 
+  $('buscarActualizar').onclick = () => buscarActualizacion(true);
+  $('instalarActualizar').onclick = instalarActualizacion;
+  $('avisoActualizar').onclick = () => { ver('ajustes'); instalarActualizacion(); };
+  api.addListener('descarga', (d) => { $('progresoActualizar').hidden = false; $('progresoActualizar').value = d.porcentaje; });
   api.addListener('cambio', cargar);
-  document.addEventListener('visibilitychange', () => { if (!document.hidden) refrescar(); });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) { refrescar(); revisarSiToca(); } });
   refrescar();
+  revisarSiToca();
 }
 
 iniciar();

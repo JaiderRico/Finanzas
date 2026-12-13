@@ -5,6 +5,9 @@ import android.app.NotificationManager
 import android.content.ContentValues
 import android.content.Intent
 import android.net.Uri
+import androidx.core.content.FileProvider
+import java.io.File
+import kotlin.concurrent.thread
 import android.os.Build
 import android.os.PowerManager
 import android.provider.Settings
@@ -50,6 +53,67 @@ class FinanzasPlugin : Plugin() {
             put("fabricante", Build.MANUFACTURER)
             put("version", context.packageManager.getPackageInfo(context.packageName, 0).versionName)
         })
+    }
+
+    private var nueva: Actualizador.Disponible? = null
+    private var descargando = false
+
+    /** Mira en los Releases si hay una versión más nueva que la instalada. */
+    @PluginMethod
+    fun buscarActualizacion(call: PluginCall) {
+        val actual = context.packageManager.getPackageInfo(context.packageName, 0).versionName ?: "0"
+        thread {
+            try {
+                val d = Actualizador.buscar(actual)
+                nueva = d
+                call.resolve(JSObject().apply {
+                    put("hay", d != null)
+                    put("actual", actual)
+                    if (d != null) {
+                        put("version", d.version)
+                        put("notas", d.notas)
+                        put("tamano", d.tamano)
+                    }
+                })
+            } catch (e: Exception) {
+                call.reject("No pude buscar actualizaciones: ${e.message}", e)
+            }
+        }
+    }
+
+    /** Descarga el APK nuevo y abre el instalador de Android (ahí se confirma con un toque). */
+    @PluginMethod
+    fun instalarActualizacion(call: PluginCall) {
+        val d = nueva ?: return call.reject("Primero busca la actualización")
+        if (!context.packageManager.canRequestPackageInstalls()) {
+            // Primera vez: Android pide permitir instalar desde esta app.
+            val intent = Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, miPaquete())
+            try { activity.startActivity(intent) } catch (e: Exception) { return call.reject("No pude abrir el permiso de instalación", e) }
+            return call.resolve(JSObject().put("permiso", false))
+        }
+        if (descargando) return call.reject("Ya se está descargando")
+        descargando = true
+        thread {
+            try {
+                val apk = Actualizador.descargar(context, d.url) { p -> notifyListeners("descarga", JSObject().put("porcentaje", p)) }
+                val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", apk)
+                val intent = Intent(Intent.ACTION_VIEW)
+                    .setDataAndType(uri, "application/vnd.android.package-archive")
+                    .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+                activity.runOnUiThread {
+                    try {
+                        activity.startActivity(intent)
+                        call.resolve(JSObject().put("permiso", true))
+                    } catch (e: Exception) {
+                        call.reject("No pude abrir el instalador", e)
+                    }
+                }
+            } catch (e: Exception) {
+                call.reject("No pude actualizar: ${e.message}", e)
+            } finally {
+                descargando = false
+            }
+        }
     }
 
     private fun abrir(call: PluginCall, intent: Intent) {
