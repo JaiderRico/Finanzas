@@ -27,10 +27,12 @@ const EJEMPLOS = [
 ];
 
 const pesos = new Intl.NumberFormat('es-CO', { style: 'currency', currency: 'COP', maximumFractionDigits: 0 });
-const cuando = new Intl.DateTimeFormat('es-CO', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
+const hora = new Intl.DateTimeFormat('es-CO', { hour: 'numeric', minute: '2-digit' });
+const SVG = 'http://www.w3.org/2000/svg';
 let mes = new Date(new Date().getFullYear(), new Date().getMonth(), 1);
 let datos = { lista: [], porRevisar: [] };
 let editando = null;
+let faltaAntes = null;
 
 function el(etiqueta, clase, texto) {
   const n = document.createElement(etiqueta);
@@ -56,29 +58,144 @@ async function llamar(metodo, args) {
   }
 }
 
-function fila(m) {
+function svg(etiqueta, atributos) {
+  const n = document.createElementNS(SVG, etiqueta);
+  for (const [k, v] of Object.entries(atributos || {})) n.setAttribute(k, v);
+  return n;
+}
+
+function icono(nombre) {
+  const s = svg('svg', { class: 'icono', 'aria-hidden': 'true' });
+  s.append(svg('use', { href: `#i-${nombre}` }));
+  return s;
+}
+
+function vacio(titulo, texto) {
+  const caja = el('div', 'vacio');
+  const dibujo = svg('svg', { viewBox: '0 0 96 72', 'aria-hidden': 'true' });
+  dibujo.append(
+    svg('ellipse', { class: 'relleno', cx: 48, cy: 62, rx: 40, ry: 7 }),
+    svg('path', { d: 'M28 10h40v50l-7-5-7 5-6-5-6 5-7-5-7 5z' }),
+    svg('path', { d: 'M38 23h20M38 33h20M38 43h10' })
+  );
+  caja.append(dibujo, el('strong', '', titulo), el('div', '', texto));
+  return caja;
+}
+
+const nombreDe = (m) => m.comercio || m.titulo || TIPOS[m.tipo];
+
+function conSigno(m) {
+  if (m.monto == null) return '—';
+  const valor = pesos.format(m.monto);
+  if (m.duplicado_de) return valor;
+  if (m.tipo === 'ingreso') return `+${valor}`;
+  if (m.tipo === 'compra') return `−${valor}`;
+  return valor;
+}
+
+function fila(m, conMotivo) {
   const b = el('button', 'mov');
-  const izq = el('span');
-  izq.append(el('span', '', m.comercio || m.titulo || TIPOS[m.tipo]));
-  const app = APPS[m.paquete] || 'Nu';
-  izq.append(el('small', '', `${cuando.format(m.fecha)} · ${app} · ${TIPOS[m.tipo]}${m.prueba ? ' · prueba' : ''}`));
-  if (m.duplicado_de) izq.append(el('small', '', 'Repetido: no se suma'));
-  else if (m.revisar) izq.append(el('small', 'marca', `Por revisar: ${m.motivo}`));
-  if (m.nota) izq.append(el('small', '', m.nota));
-  b.append(izq, el('span', `valor ${m.tipo}`, m.monto == null ? '—' : pesos.format(m.monto)));
-  if (m.duplicado_de || m.tipo === 'otro' || m.tipo === 'transferencia_propia') b.classList.add('apagado');
+  b.type = 'button';
+  const circulo = el('span', `circulo ${m.tipo}`);
+  circulo.append(icono(m.tipo));
+  const centro = el('span', 'centro');
+  centro.append(el('span', 'nombre', nombreDe(m)));
+  centro.append(el('small', '', `${APPS[m.paquete] || 'Nu'} · ${hora.format(m.fecha)}`));
+  const marcas = el('span', 'marcas');
+  if (m.duplicado_de) marcas.append(el('span', 'etiqueta', 'Repetido: no suma'));
+  else if (m.revisar) marcas.append(el('span', 'etiqueta revisar', 'Revisar'));
+  if (m.tipo === 'transferencia_propia') marcas.append(el('span', 'etiqueta', 'Entre mis cuentas'));
+  if (m.prueba) marcas.append(el('span', 'etiqueta', 'Prueba'));
+  if (marcas.childNodes.length) centro.append(marcas);
+  if (conMotivo && m.motivo) centro.append(el('small', '', m.motivo));
+  if (m.nota) centro.append(el('small', '', m.nota));
+  b.append(circulo, centro, el('span', `monto ${m.duplicado_de ? 'repetido' : m.tipo}`, conSigno(m)));
   b.onclick = () => editar(m);
   return b;
 }
 
-function pintarLista(destino, lista, vacio) {
-  destino.replaceChildren(...(lista.length ? lista.map(fila) : [el('div', 'vacio', vacio)]));
+function nombreDia(fecha) {
+  const d = new Date(fecha);
+  const hoy = new Date();
+  const ayer = new Date(hoy.getFullYear(), hoy.getMonth(), hoy.getDate() - 1);
+  if (d.toDateString() === hoy.toDateString()) return 'Hoy';
+  if (d.toDateString() === ayer.toDateString()) return 'Ayer';
+  const mesCorto = d.toLocaleDateString('es-CO', { month: 'short' }).replace('.', '');
+  return `${d.getDate()} de ${mesCorto}${d.getFullYear() === hoy.getFullYear() ? '' : ` de ${d.getFullYear()}`}`;
+}
+
+// Solo lo que cuenta: ni repetidos ni pruebas.
+const cuenta = (m) => !m.duplicado_de && !m.prueba;
+
+function pintarLista(destino, lista, sinNada, { totales = false, conMotivo = false } = {}) {
+  if (!lista.length) return destino.replaceChildren(vacio(...sinNada));
+  const dias = new Map();
+  for (const m of lista) {
+    const clave = new Date(m.fecha).toDateString();
+    if (!dias.has(clave)) dias.set(clave, []);
+    dias.get(clave).push(m);
+  }
+  const nodos = [];
+  for (const movs of dias.values()) {
+    const titulo = el('div', 'dia');
+    titulo.append(el('span', '', nombreDia(movs[0].fecha)));
+    if (totales) {
+      const total = movs.filter(cuenta).reduce(
+        (t, m) => t + (m.tipo === 'ingreso' ? m.monto || 0 : m.tipo === 'compra' ? -(m.monto || 0) : 0), 0);
+      if (total) titulo.append(el('span', '', `${total > 0 ? '+' : '−'}${pesos.format(Math.abs(total))}`));
+    }
+    const grupo = el('div', 'grupo');
+    grupo.append(...movs.map((m) => fila(m, conMotivo)));
+    nodos.push(titulo, grupo);
+  }
+  destino.replaceChildren(...nodos);
 }
 
 function suma(tipo) {
-  return datos.lista
-    .filter((m) => m.tipo === tipo && !m.duplicado_de && !m.prueba)
-    .reduce((t, m) => t + (m.monto || 0), 0);
+  return datos.lista.filter((m) => m.tipo === tipo && cuenta(m)).reduce((t, m) => t + (m.monto || 0), 0);
+}
+
+function pintarDona() {
+  const compras = datos.lista.filter((m) => m.tipo === 'compra' && cuenta(m) && m.monto > 0);
+  if (compras.length < 2) {
+    $('dona').replaceChildren(vacio('Aún hay poco para graficar', 'Con dos compras o más verás en qué se va la plata.'));
+    return;
+  }
+  const porComercio = new Map();
+  for (const m of compras) {
+    const nombre = (m.comercio || 'Sin comercio').trim();
+    const clave = nombre.toLowerCase();
+    const previo = porComercio.get(clave) || { nombre, total: 0 };
+    previo.total += m.monto;
+    porComercio.set(clave, previo);
+  }
+  const orden = [...porComercio.values()].sort((a, b) => b.total - a.total);
+  const partes = orden.slice(0, 5);
+  const resto = orden.slice(5).reduce((t, p) => t + p.total, 0);
+  if (resto) partes.push({ nombre: 'Otros', total: resto, otros: true });
+  const total = partes.reduce((t, p) => t + p.total, 0);
+
+  const dibujo = svg('svg', { viewBox: '0 0 42 42', role: 'img', 'aria-label': 'Gastos del mes por comercio' });
+  const leyenda = el('ul', 'leyenda');
+  let inicio = 0;
+  partes.forEach((p, i) => {
+    const color = `var(--c${p.otros ? 6 : i + 1})`;
+    const pct = (p.total / total) * 100;
+    // Radio 15.915: la circunferencia mide 100, así cada tramo es su porcentaje.
+    const arco = svg('circle', { cx: 21, cy: 21, r: 15.915, 'stroke-dasharray': `${pct} ${100 - pct}`, 'stroke-dashoffset': -inicio });
+    arco.style.stroke = color;
+    dibujo.append(arco);
+    inicio += pct;
+    const li = el('li');
+    const punto = el('i');
+    punto.style.background = color;
+    li.append(punto, el('span', '', p.nombre), el('b', '', `${Math.round(pct)} %`));
+    li.title = `${p.nombre}: ${pesos.format(p.total)}`;
+    leyenda.append(li);
+  });
+  const caja = el('div', 'dona');
+  caja.append(dibujo, leyenda);
+  $('dona').replaceChildren(caja);
 }
 
 async function cargar() {
@@ -86,11 +203,19 @@ async function cargar() {
   datos = await llamar('movimientos', { desde: mes.getTime(), hasta: hasta.getTime() });
   const nombre = mes.toLocaleDateString('es-CO', { month: 'long', year: 'numeric' });
   $('mesNombre').textContent = nombre[0].toUpperCase() + nombre.slice(1);
-  $('totGastos').textContent = pesos.format(suma('compra'));
-  $('totIngresos').textContent = pesos.format(suma('ingreso'));
+  const gastos = suma('compra');
+  const ingresos = suma('ingreso');
+  const balance = ingresos - gastos;
+  $('balance').textContent = `${balance < 0 ? '−' : ''}${pesos.format(Math.abs(balance))}`;
+  $('balance').classList.toggle('menos', balance < 0);
+  $('totGastos').textContent = pesos.format(gastos);
+  $('totIngresos').textContent = pesos.format(ingresos);
   $('totTarjeta').textContent = pesos.format(suma('pago_tarjeta'));
-  pintarLista($('lista'), datos.lista, 'Todavía no hay movimientos este mes.');
-  pintarLista($('listaRevisar'), datos.porRevisar, 'Nada por revisar.');
+  pintarDona();
+  pintarLista($('lista'), datos.lista,
+    ['Sin movimientos este mes', 'Cuando tu banco avise una compra, aparece aquí sola.'], { totales: true });
+  pintarLista($('listaRevisar'), datos.porRevisar,
+    ['Todo al día', 'No hay nada por revisar.'], { conMotivo: true });
   $('nRevisar').textContent = datos.porRevisar.length;
   $('nRevisar').hidden = !datos.porRevisar.length;
 }
@@ -108,10 +233,15 @@ async function estado() {
   $('notaFabricante').textContent = /xiaomi|redmi|poco|oppo|realme|vivo|huawei|honor/i.test(e.fabricante)
     ? `En ${e.fabricante} activa además «Inicio automático» para Finanzas, o no volverá a leer tras reiniciar.`
     : '';
-  const falta = !e.acceso ? 'Falta el acceso a notificaciones. Toca aquí.'
-    : !e.bateria ? 'Falta quitar la optimización de batería. Toca aquí.' : '';
-  $('alerta').textContent = falta;
+  const falta = !e.acceso ? 'Falta el acceso a notificaciones'
+    : !e.bateria ? 'Falta quitar la optimización de batería'
+      : !e.avisos ? 'Falta permitir los avisos de Finanzas' : '';
+  $('alertaTexto').textContent = falta;
   $('alerta').hidden = !falta;
+  $('resumenPermisos').textContent = falta || 'Todo listo. La app puede leer tus avisos.';
+  // Se abre solo cuando empieza a faltar algo; después respeta lo que toques.
+  if (falta !== faltaAntes) $('permisos').open = !!falta;
+  faltaAntes = falta;
 }
 
 function editar(m) {
@@ -126,9 +256,12 @@ function editar(m) {
   $('editor').showModal();
 }
 
+const TITULOS = { movimientos: 'Finanzas', revisar: 'Por revisar', ajustes: 'Ajustes' };
+
 function ver(vista) {
   for (const s of document.querySelectorAll('main > section')) s.hidden = s.id !== `v-${vista}`;
   for (const b of document.querySelectorAll('nav button')) b.classList.toggle('activa', b.dataset.vista === vista);
+  $('tituloVista').textContent = TITULOS[vista];
   window.scrollTo(0, 0);
 }
 
@@ -154,7 +287,12 @@ async function iniciar() {
 
   for (const b of document.querySelectorAll('nav button')) b.onclick = () => ver(b.dataset.vista);
   for (const b of document.querySelectorAll('[data-accion]')) b.onclick = () => llamar(b.dataset.accion).then(estado);
-  $('alerta').onclick = () => ver('permisos');
+  $('alerta').onclick = () => {
+    ver('ajustes');
+    $('permisos').open = true;
+  };
+  // Tocar fuera de la hoja la cierra.
+  $('editor').onclick = (ev) => { if (ev.target === $('editor')) $('editor').close(); };
   $('mesAntes').onclick = () => { mes = new Date(mes.getFullYear(), mes.getMonth() - 1, 1); cargar(); };
   $('mesDespues').onclick = () => { mes = new Date(mes.getFullYear(), mes.getMonth() + 1, 1); cargar(); };
 
