@@ -22,7 +22,7 @@ object Factura {
     fun buscarPago(db: SQLiteDatabase, total: Long, cuando: Long, soloAvisos: Boolean = false): Pago? {
         val filtro = if (soloAvisos) "AND paquete<>'$PAQUETE'" else ""
         return db.rawQuery(
-            """SELECT id, comercio, nota FROM movimientos WHERE ((monto=? AND ABS(fecha-?)<?) OR (ABS(monto-?)<=? AND ABS(fecha-?)<?))
+            """SELECT id, comercio, nota FROM movimientos WHERE ((monto=? AND ABS(fecha-?)<CAST(? AS INTEGER)) OR (ABS(monto-?)<=CAST(? AS INTEGER) AND ABS(fecha-?)<CAST(? AS INTEGER)))
                AND duplicado_de IS NULL AND prueba=0 AND tipo IN ('compra','otro') $filtro
                ORDER BY (IFNULL(nota,'') LIKE 'Factura: %'), (monto<>?), ABS(fecha-?) LIMIT 1""",
             arrayOf(

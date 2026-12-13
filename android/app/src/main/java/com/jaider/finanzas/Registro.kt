@@ -29,7 +29,7 @@ object Registro {
 
         // Android vuelve a publicar avisos ya leídos (reconexión, actualización del mismo aviso).
         db.rawQuery(
-            "SELECT 1 FROM movimientos WHERE huella=? OR (paquete=? AND titulo=? AND texto=? AND ABS(fecha-?)<?)",
+            "SELECT 1 FROM movimientos WHERE huella=? OR (paquete=? AND titulo=? AND texto=? AND ABS(fecha-?)<CAST(? AS INTEGER))",
             arrayOf(huella, paquete, titulo, texto, fecha.toString(), VENTANA_REPETIDO.toString())
         ).use { if (it.moveToFirst()) return false }
 
@@ -42,7 +42,7 @@ object Registro {
             val otraApp = if (esWallet) "paquete<>?" else "paquete=?"
             db.rawQuery(
                 """SELECT id, comercio FROM movimientos m WHERE $otraApp AND monto=? AND tipo='compra'
-                   AND duplicado_de IS NULL AND prueba=? AND ABS(fecha-?)<?
+                   AND duplicado_de IS NULL AND prueba=? AND ABS(fecha-?)<CAST(? AS INTEGER)
                    AND NOT EXISTS(SELECT 1 FROM movimientos d WHERE d.duplicado_de=m.id)
                    ORDER BY ABS(fecha-?) LIMIT 1""",
                 arrayOf(
@@ -63,7 +63,7 @@ object Registro {
         // La factura se registró antes de que llegara el aviso del banco: no se cuenta dos veces.
         if (original == null && !prueba && r.monto != null && r.tipo == Clasificador.COMPRA) {
             db.rawQuery(
-                """SELECT id FROM movimientos m WHERE paquete=? AND (monto=? OR (ABS(monto-?)<=? AND ABS(fecha-?)<?)) AND ABS(fecha-?)<?
+                """SELECT id FROM movimientos m WHERE paquete=? AND (monto=? OR (ABS(monto-?)<=CAST(? AS INTEGER) AND ABS(fecha-?)<CAST(? AS INTEGER))) AND ABS(fecha-?)<CAST(? AS INTEGER)
                    AND NOT EXISTS(SELECT 1 FROM movimientos d WHERE d.duplicado_de=m.id AND d.paquete=?) LIMIT 1""",
                 arrayOf(
                     Factura.PAQUETE, r.monto.toString(), r.monto.toString(), Factura.REDONDEO.toString(),
