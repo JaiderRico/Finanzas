@@ -13,7 +13,7 @@ const NU = 'com.nu.production';
 const WALLET = 'com.google.android.apps.walletnfcrel';
 const NEQUI = 'com.nequi.MobileApp';
 const BANCOLOMBIA = 'co.com.bancolombia.personas.superapp';
-const APPS = { factura: 'Factura', [WALLET]: 'Billetera', [NEQUI]: 'Nequi', [BANCOLOMBIA]: 'Bancolombia' };
+const APPS = { factura: 'Factura', manual: 'A mano', [WALLET]: 'Billetera', [NEQUI]: 'Nequi', [BANCOLOMBIA]: 'Bancolombia' };
 const EJEMPLOS = [
   ['Compra con Nu', NU, 'Compra aprobada', 'Tu compra en RAPPI por $25.000 fue aprobada'],
   ['Compra con Billetera', WALLET, 'Tiendas D1', '$18.400 con Nu ••1234'],
@@ -105,6 +105,7 @@ function fila(m, conMotivo) {
   if (m.duplicado_de) marcas.append(el('span', 'etiqueta', 'Repetido: no suma'));
   else if (m.revisar) marcas.append(el('span', 'etiqueta revisar', 'Revisar'));
   if (m.tipo === 'transferencia_propia') marcas.append(el('span', 'etiqueta', 'Entre mis cuentas'));
+  if (m.tipo === 'compra' && m.esCredito) marcas.append(el('span', 'etiqueta', 'Crédito'));
   if (m.prueba) marcas.append(el('span', 'etiqueta', 'Prueba'));
   if (marcas.childNodes.length) centro.append(marcas);
   if (conMotivo && m.motivo) centro.append(el('small', '', m.motivo));
@@ -211,6 +212,8 @@ async function cargar() {
   $('totGastos').textContent = pesos.format(gastos);
   $('totIngresos').textContent = pesos.format(ingresos);
   $('totTarjeta').textContent = pesos.format(suma('pago_tarjeta'));
+  $('tengo').textContent = datos.tengo == null ? '—' : `${datos.tengo < 0 ? '−' : ''}${pesos.format(Math.abs(datos.tengo))}`;
+  $('debo').textContent = datos.debo == null ? '—' : pesos.format(datos.debo);
   pintarDona();
   pintarLista($('lista'), datos.lista,
     ['Sin movimientos este mes', 'Cuando tu banco avise una compra, aparece aquí sola.'], { totales: true });
@@ -253,6 +256,7 @@ function editar(m) {
   $('edComercio').value = m.comercio || '';
   $('edNota').value = m.nota || '';
   $('edNoDup').checked = false;
+  $('edCredito').checked = !!m.esCredito;
   $('edDupFila').hidden = !m.duplicado_de;
   $('editor').showModal();
 }
@@ -352,6 +356,30 @@ async function iniciar() {
   $('mesAntes').onclick = () => { mes = new Date(mes.getFullYear(), mes.getMonth() - 1, 1); cargar(); };
   $('mesDespues').onclick = () => { mes = new Date(mes.getFullYear(), mes.getMonth() + 1, 1); cargar(); };
 
+  $('abrirSaldo').onclick = () => { $('saTengo').value = ''; $('saDebo').value = ''; $('saldo').showModal(); };
+  $('saCancelar').onclick = () => $('saldo').close();
+  $('saGuardar').onclick = async () => {
+    const args = {};
+    for (const [campo, id] of [['tengo', 'saTengo'], ['debo', 'saDebo']]) {
+      const v = $(id).value.trim();
+      if (v !== '') args[campo] = Math.round(Number(v));
+    }
+    await llamar('fijarSaldo', args);
+    $('saldo').close();
+    cargar();
+  };
+  $('abrirNuevo').onclick = () => { $('nuMonto').value = ''; $('nuComercio').value = ''; $('nuevo').showModal(); };
+  $('nuCancelar').onclick = () => $('nuevo').close();
+  $('nuGuardar').onclick = async () => {
+    await llamar('agregar', {
+      tipo: $('nuTipo').value,
+      monto: Math.round(Number($('nuMonto').value)) || 0,
+      comercio: $('nuComercio').value.trim()
+    });
+    $('nuevo').close();
+    cargar();
+  };
+
   $('abrirFactura').onclick = () => { $('faTexto').value = ''; $('factura').showModal(); };
   $('faCancelar').onclick = () => $('factura').close();
   $('faGuardar').onclick = async () => {
@@ -370,7 +398,9 @@ async function iniciar() {
       monto: monto === '' ? null : Math.round(Number(monto)),
       comercio: $('edComercio').value.trim(),
       nota: $('edNota').value.trim(),
-      noDuplicado: $('edNoDup').checked
+      noDuplicado: $('edNoDup').checked,
+      // Solo se guarda si la cambiaste; si no, se sigue deduciendo del aviso.
+      ...($('edCredito').checked !== !!editando.esCredito && { credito: $('edCredito').checked })
     });
     $('editor').close();
     cargar();
@@ -382,9 +412,11 @@ async function iniciar() {
     cargar();
   };
 
-  $('cuentas').value = (await llamar('leerAjustes')).cuentasPropias;
+  const ajustes = await llamar('leerAjustes');
+  $('cuentas').value = ajustes.cuentasPropias;
+  $('tarjetas').value = ajustes.tarjetasCredito || '';
   $('guardarCuentas').onclick = async () => {
-    await llamar('guardarAjustes', { cuentasPropias: $('cuentas').value });
+    await llamar('guardarAjustes', { cuentasPropias: $('cuentas').value, tarjetasCredito: $('tarjetas').value });
     mensaje('Guardado');
     cargar();
   };

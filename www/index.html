@@ -42,6 +42,17 @@
       <!-- Reservado para una etapa futura: deuda de la tarjeta y sobrante de la quincena. -->
       <div id="resumenFuturo" class="futuro" hidden></div>
 
+      <div class="tarjeta cuentas">
+        <div class="par">
+          <div><small class="rotulo">Tengo</small><b id="tengo">—</b></div>
+          <div><small class="rotulo">Debo en la tarjeta</small><b id="debo">—</b></div>
+        </div>
+        <div class="botones">
+          <button type="button" id="abrirSaldo" class="sec">Ajustar</button>
+          <button type="button" id="abrirNuevo">Anotar</button>
+        </div>
+      </div>
+
       <div class="tarjeta resumen">
         <div class="mes">
           <button type="button" id="mesAntes" class="redondo" aria-label="Mes anterior"><svg class="icono"><use href="#i-izq"/></svg></button>
@@ -122,6 +133,7 @@
         <p>Una por línea: tu nombre como sale en las transferencias, Bancolombia, Nequi… Así mover plata entre tus
            cuentas no cuenta como ingreso ni gasto.</p>
         <textarea id="cuentas" rows="4" aria-label="Mis otras cuentas"></textarea>
+        <label>Últimos 4 dígitos de tus tarjetas de crédito<input id="tarjetas" inputmode="numeric" placeholder="1234, 5678"></label>
         <button type="button" id="guardarCuentas">Guardar</button>
       </div>
 
@@ -162,6 +174,7 @@
       <label>Valor<input id="edMonto" type="number" inputmode="numeric" min="0" step="1"></label>
       <label>Comercio<input id="edComercio"></label>
       <label>Nota<input id="edNota"></label>
+      <label id="edCreditoFila" class="fila"><input id="edCredito" type="checkbox"> Pagado con tarjeta de crédito</label>
       <label id="edDupFila" class="fila"><input id="edNoDup" type="checkbox"> Es un pago aparte, no repetido</label>
       <div class="botones">
         <button type="button" id="edBorrar" class="peligro">Borrar</button>
@@ -180,6 +193,34 @@
       <div class="botones">
         <button type="button" id="faCancelar" class="sec">Cancelar</button>
         <button type="button" id="faGuardar">Registrar</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="saldo" class="hoja" aria-labelledby="saTitulo">
+    <form method="dialog">
+      <div class="asa" aria-hidden="true"></div>
+      <h2 id="saTitulo">¿Cuánto hay hoy?</h2>
+      <p>Escribe lo que ves en tus cuentas ahora. Deja vacío lo que no quieras cambiar.</p>
+      <label>Tengo (cuentas y efectivo)<input id="saTengo" type="number" inputmode="numeric" min="0" step="1"></label>
+      <label>Debo en la tarjeta<input id="saDebo" type="number" inputmode="numeric" min="0" step="1"></label>
+      <div class="botones">
+        <button type="button" id="saCancelar" class="sec">Cancelar</button>
+        <button type="button" id="saGuardar">Guardar</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="nuevo" class="hoja" aria-labelledby="nuTitulo">
+    <form method="dialog">
+      <div class="asa" aria-hidden="true"></div>
+      <h2 id="nuTitulo">Anotar en efectivo</h2>
+      <label>Tipo<select id="nuTipo"><option value="ingreso">Ingreso</option><option value="compra">Gasto</option></select></label>
+      <label>Valor<input id="nuMonto" type="number" inputmode="numeric" min="1" step="1"></label>
+      <label>De qué es<input id="nuComercio"></label>
+      <div class="botones">
+        <button type="button" id="nuCancelar" class="sec">Cancelar</button>
+        <button type="button" id="nuGuardar">Guardar</button>
       </div>
     </form>
   </dialog>

@@ -159,8 +159,11 @@ class FinanzasPlugin : Plugin() {
         val desde = call.data.optLong("desde", 0)
         val hasta = call.data.optLong("hasta", Long.MAX_VALUE)
         call.resolve(JSObject().apply {
-            put("lista", base.listar(desde, hasta))
-            put("porRevisar", base.porRevisar())
+            put("lista", base.marcarCredito(base.listar(desde, hasta)))
+            put("porRevisar", base.marcarCredito(base.porRevisar()))
+            val (tengo, debo) = base.cuentas()
+            tengo?.let { put("tengo", it) }
+            debo?.let { put("debo", it) }
         })
     }
 
@@ -178,8 +181,40 @@ class FinanzasPlugin : Plugin() {
             put("revisar", 0)
             put("corregido", 1)
             if (call.getBoolean("noDuplicado", false) == true) putNull("duplicado_de")
+            call.getBoolean("credito")?.let { put("credito", if (it) 1 else 0) }
         }
         base.writableDatabase.update("movimientos", v, "id=?", arrayOf(id.toString()))
+        call.resolve()
+    }
+
+    /** Guarda lo que tienes y/o lo que debes hoy; desde ahora se suma y resta sobre eso. */
+    @PluginMethod
+    fun fijarSaldo(call: PluginCall) {
+        val ahora = System.currentTimeMillis().toString()
+        for ((campo, clave) in listOf("tengo" to "saldo", "debo" to "deuda")) {
+            if (!call.data.has(campo)) continue
+            val valor = call.data.optLong(campo, -1)
+            if (valor < 0) return call.reject("Escribe un valor válido")
+            base.guardarAjuste("${clave}_base", valor.toString())
+            base.guardarAjuste("${clave}_fecha", ahora)
+        }
+        call.resolve()
+    }
+
+    /** Ingreso o gasto que ningún banco avisa (efectivo). */
+    @PluginMethod
+    fun agregar(call: PluginCall) {
+        val tipo = call.getString("tipo")
+        val monto = call.data.optLong("monto", 0)
+        if (monto <= 0 || tipo !in listOf(Clasificador.INGRESO, Clasificador.COMPRA)) return call.reject("Escribe un valor")
+        val nombre = call.getString("comercio")?.trim().orEmpty()
+        val ahora = System.currentTimeMillis()
+        val v = ContentValues().apply {
+            put("paquete", "manual"); put("titulo", nombre.ifEmpty { "Anotado a mano" }); put("texto", "Anotado a mano")
+            put("fecha", ahora); put("monto", monto); put("tipo", tipo); put("comercio", nombre.ifEmpty { null })
+            put("corregido", 1); put("credito", 0); put("huella", "manual|$ahora")
+        }
+        base.writableDatabase.insert("movimientos", null, v)
         call.resolve()
     }
 
@@ -221,12 +256,14 @@ class FinanzasPlugin : Plugin() {
 
     @PluginMethod
     fun leerAjustes(call: PluginCall) {
-        call.resolve(JSObject().put("cuentasPropias", base.ajuste("cuentas_propias") ?: ""))
+        call.resolve(JSObject().put("cuentasPropias", base.ajuste("cuentas_propias") ?: "")
+            .put("tarjetasCredito", base.ajuste("tarjetas_credito") ?: ""))
     }
 
     @PluginMethod
     fun guardarAjustes(call: PluginCall) {
         base.guardarAjuste("cuentas_propias", call.getString("cuentasPropias") ?: "")
+        call.getString("tarjetasCredito")?.let { base.guardarAjuste("tarjetas_credito", it) }
         base.reclasificar()
         call.resolve()
     }

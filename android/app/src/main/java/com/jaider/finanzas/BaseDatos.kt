@@ -8,7 +8,7 @@ import android.database.sqlite.SQLiteOpenHelper
 import org.json.JSONArray
 import org.json.JSONObject
 
-class BaseDatos private constructor(context: Context) : SQLiteOpenHelper(context, "finanzas.db", null, 1) {
+class BaseDatos private constructor(context: Context) : SQLiteOpenHelper(context, "finanzas.db", null, 2) {
 
     companion object {
         @Volatile
@@ -34,13 +34,17 @@ class BaseDatos private constructor(context: Context) : SQLiteOpenHelper(context
                 corregido INTEGER NOT NULL DEFAULT 0,
                 prueba INTEGER NOT NULL DEFAULT 0,
                 duplicado_de INTEGER,
+                credito INTEGER,
                 huella TEXT NOT NULL UNIQUE)"""
         )
         db.execSQL("CREATE INDEX idx_mov_fecha ON movimientos(fecha)")
         db.execSQL("CREATE TABLE ajustes(clave TEXT PRIMARY KEY, valor TEXT NOT NULL)")
     }
 
-    override fun onUpgrade(db: SQLiteDatabase, anterior: Int, nueva: Int) {}
+    override fun onUpgrade(db: SQLiteDatabase, anterior: Int, nueva: Int) {
+        // credito: null = se deduce del texto; 0/1 = lo marcaste tú.
+        if (anterior < 2) db.execSQL("ALTER TABLE movimientos ADD COLUMN credito INTEGER")
+    }
 
     fun ajuste(clave: String): String? =
         readableDatabase.rawQuery("SELECT valor FROM ajustes WHERE clave=?", arrayOf(clave)).use {
@@ -54,6 +58,59 @@ class BaseDatos private constructor(context: Context) : SQLiteOpenHelper(context
 
     fun cuentasPropias(): List<String> =
         (ajuste("cuentas_propias") ?: "").split('\n', ',').map { it.trim() }.filter { it.isNotEmpty() }
+
+    fun tarjetasCredito(): List<String> =
+        Regex("\\d{4}").findAll(ajuste("tarjetas_credito") ?: "").map { it.value }.toList()
+
+    /** El texto del aviso junto con el de sus repetidos (la Billetera trae los dígitos de la tarjeta). */
+    private fun textoCompleto(id: Long): String =
+        readableDatabase.rawQuery(
+            "SELECT titulo, texto FROM movimientos WHERE id=? OR duplicado_de=?",
+            arrayOf(id.toString(), id.toString())
+        ).use {
+            val s = StringBuilder()
+            while (it.moveToNext()) s.append(it.getString(0)).append(". ").append(it.getString(1)).append(". ")
+            s.toString()
+        }
+
+    /** Pone en cada movimiento si se pagó con crédito. */
+    fun marcarCredito(lista: JSONArray): JSONArray {
+        val tarjetas = tarjetasCredito()
+        for (i in 0 until lista.length()) {
+            val o = lista.getJSONObject(i)
+            val marcado = if (o.isNull("credito")) Saldo.esCredito(textoCompleto(o.getLong("id")), tarjetas)
+            else o.getLong("credito") == 1L
+            o.put("esCredito", marcado)
+        }
+        return lista
+    }
+
+    /**
+     * Lo que escribiste que tenías y que debías en la tarjeta, al día con lo que ha pasado desde
+     * entonces. Null en lo que no has escrito.
+     */
+    fun cuentas(): Pair<Long?, Long?> {
+        var tengo = ajuste("saldo_base")?.toLongOrNull()
+        var debo = ajuste("deuda_base")?.toLongOrNull()
+        val desdeTengo = ajuste("saldo_fecha")?.toLongOrNull() ?: Long.MAX_VALUE
+        val desdeDebo = ajuste("deuda_fecha")?.toLongOrNull() ?: Long.MAX_VALUE
+        val tarjetas = tarjetasCredito()
+        readableDatabase.rawQuery(
+            "SELECT id, tipo, monto, credito, fecha FROM movimientos WHERE fecha>? AND monto IS NOT NULL AND duplicado_de IS NULL AND prueba=0",
+            arrayOf(minOf(desdeTengo, desdeDebo).toString())
+        ).use {
+            while (it.moveToNext()) {
+                val texto = textoCompleto(it.getLong(0))
+                val credito = if (it.isNull(3)) Saldo.esCredito(texto, tarjetas) else it.getLong(3) == 1L
+                val tipo = it.getString(1)
+                val monto = it.getLong(2)
+                val fecha = it.getLong(4)
+                if (fecha > desdeTengo) tengo = tengo?.plus(Saldo.efecto(tipo, monto, texto, credito))
+                if (fecha > desdeDebo) debo = debo?.plus(Saldo.efectoDeuda(tipo, monto, credito))
+            }
+        }
+        return tengo to debo?.coerceAtLeast(0)
+    }
 
     fun listar(desde: Long, hasta: Long): JSONArray =
         readableDatabase.rawQuery(
