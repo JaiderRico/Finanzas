@@ -281,6 +281,7 @@ class FinanzasPlugin : Plugin() {
             put("tarjetasNuevas", JSArray().also { a ->
                 base.tarjetasNuevas().forEach { (n, aviso) -> a.put(JSObject().put("numero", n).put("aviso", aviso)) }
             })
+            put("pendientes", base.pendientes())
             put("saldos", JSObject().also { o -> cuentas.saldos.forEach { (c, v) -> o.put(c, v) } })
         })
     }
@@ -330,6 +331,27 @@ class FinanzasPlugin : Plugin() {
         val nombre = call.getString("comercio")?.trim().orEmpty()
         val ahora = System.currentTimeMillis()
         base.anotar(tipo!!, monto, nombre, ahora)
+        Nube.pronto(context)
+        call.resolve()
+    }
+
+    @PluginMethod
+    fun agregarPendiente(call: PluginCall) {
+        val nombre = call.getString("nombre")?.trim().orEmpty()
+        val monto = call.data.optLong("monto", 0)
+        if (nombre.isEmpty() || monto <= 0) return call.reject("Escribe de qué es y el valor")
+        base.agregarPendiente(nombre, monto, call.getString("cuando")?.trim().orEmpty())
+        Nube.pronto(context)
+        call.resolve()
+    }
+
+    /** Saca un pendiente; si se pagó en efectivo, queda anotado como gasto. */
+    @PluginMethod
+    fun resolverPendiente(call: PluginCall) {
+        val p = base.quitarPendiente(call.data.optLong("id", -1)) ?: return call.reject("Ese pendiente ya no está")
+        if (call.data.optBoolean("efectivo")) {
+            base.anotar(Clasificador.COMPRA, p.getLong("monto"), p.getString("nombre"), System.currentTimeMillis())
+        }
         Nube.pronto(context)
         call.resolve()
     }

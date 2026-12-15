@@ -134,6 +134,13 @@ object Nube {
                 base.anotar(tipo, monto, cmd.optString("comercio"), System.currentTimeMillis())
                 "${if (tipo == Clasificador.INGRESO) "Ingreso" else "Gasto"} anotado: $monto"
             }
+            "pendiente" -> {
+                val monto = cmd.optLong("monto", 0)
+                val nombre = cmd.optString("nombre").trim()
+                require(monto > 0 && nombre.isNotEmpty()) { "Falta el nombre o el valor" }
+                base.agregarPendiente(nombre, monto, cmd.optString("cuando").trim())
+                "Gasto pendiente anotado: $nombre, $monto"
+            }
             "saldo" -> {
                 val ahora = System.currentTimeMillis().toString()
                 val puestos = mutableListOf<String>()
@@ -174,6 +181,7 @@ object Nube {
             .put("saldos", JSONObject(cuentas.saldos as Map<*, *>))
             .put("debo", cuentas.debo ?: JSONObject.NULL)
             .put("movimientos", movimientos)
+            .put("pendientes", base.pendientes())
             .put("claudeLog", registro)
     }
 

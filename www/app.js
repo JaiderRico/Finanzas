@@ -253,6 +253,30 @@ function pintarTarjetas() {
   $('misTarjetas').replaceChildren(...(lista.length ? lista : [el('li', 'nota', 'Todavía ninguno. Te pregunto cuando salga uno.')]));
 }
 
+let resolviendo = null;
+
+function pintarPendientes() {
+  const lista = datos.pendientes || [];
+  const total = lista.reduce((t, p) => t + p.monto, 0);
+  $('pendientesTotal').textContent = lista.length
+    ? `Por pagar: ${pesos.format(total)}. No se descuenta hasta que lo pagues.`
+    : 'No tienes gastos pendientes.';
+  $('pendientes').replaceChildren(...lista.map((p) => {
+    const li = el('li');
+    const boton = el('button', 'sec', 'Resolver');
+    boton.type = 'button';
+    boton.onclick = () => {
+      resolviendo = p;
+      $('rsTitulo').textContent = `${p.nombre} · ${pesos.format(p.monto)}`;
+      $('resolver').showModal();
+    };
+    const texto = el('span', '', p.nombre);
+    texto.append(el('br'), el('small', '', [pesos.format(p.monto), p.cuando].filter(Boolean).join(' · ')));
+    li.append(texto, boton);
+    return li;
+  }));
+}
+
 function pintarDona() {
   const compras = datos.lista.filter((m) => m.tipo === 'compra' && cuenta(m) && m.monto > 0);
   if (compras.length < 2) {
@@ -318,6 +342,7 @@ async function cargar() {
     return li;
   }));
   pintarTarjetas();
+  pintarPendientes();
   pintarGraficas().catch(() => {});
   pintarDona();
   pintarLista($('lista'), datos.lista,
@@ -504,6 +529,30 @@ async function iniciar() {
     $('nuevo').close();
     cargar();
   };
+
+  $('abrirPendiente').onclick = () => {
+    for (const id of ['peNombre', 'peMonto', 'peCuando']) $(id).value = '';
+    $('pendiente').showModal();
+  };
+  $('peCancelar').onclick = () => $('pendiente').close();
+  $('peGuardar').onclick = async () => {
+    await llamar('agregarPendiente', {
+      nombre: $('peNombre').value.trim(),
+      monto: Math.round(Number($('peMonto').value)) || 0,
+      cuando: $('peCuando').value.trim()
+    });
+    $('pendiente').close();
+    cargar();
+  };
+  const resolver = async (efectivo) => {
+    await llamar('resolverPendiente', { id: resolviendo.id, efectivo });
+    $('resolver').close();
+    cargar();
+  };
+  $('rsBanco').onclick = () => resolver(false);
+  $('rsEfectivo').onclick = () => resolver(true);
+  $('rsBorrar').onclick = () => { if (confirm('¿Borrar este pendiente?')) resolver(false); };
+  $('rsCancelar').onclick = () => $('resolver').close();
 
   $('grAntes').onclick = $('mesAntes').onclick;
   $('grDespues').onclick = $('mesDespues').onclick;

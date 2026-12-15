@@ -62,6 +62,13 @@
         </div>
       </div>
 
+      <div class="tarjeta">
+        <h2>Gastos pendientes</h2>
+        <p id="pendientesTotal" class="nota"></p>
+        <ul id="pendientes" class="porCuenta"></ul>
+        <div class="botones"><button type="button" id="abrirPendiente" class="sec">Agregar pendiente</button></div>
+      </div>
+
       <div class="tarjeta resumen">
         <div class="mes">
           <button type="button" id="mesAntes" class="redondo" aria-label="Mes anterior"><svg class="icono"><use href="#i-izq"/></svg></button>
@@ -283,6 +290,32 @@
         <button type="button" id="nuCancelar" class="sec">Cancelar</button>
         <button type="button" id="nuGuardar">Guardar</button>
       </div>
+    </form>
+  </dialog>
+
+  <dialog id="pendiente" class="hoja" aria-labelledby="peTitulo">
+    <form method="dialog">
+      <div class="asa" aria-hidden="true"></div>
+      <h2 id="peTitulo">Gasto pendiente</h2>
+      <label>De qué es<input id="peNombre"></label>
+      <label>Valor (aproximado sirve)<input id="peMonto" type="number" inputmode="numeric" min="1" step="1"></label>
+      <label>Cuándo se paga (opcional)<input id="peCuando"></label>
+      <div class="botones">
+        <button type="button" id="peCancelar" class="sec">Cancelar</button>
+        <button type="button" id="peGuardar">Guardar</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="resolver" class="hoja" aria-labelledby="rsTitulo">
+    <form method="dialog">
+      <div class="asa" aria-hidden="true"></div>
+      <h2 id="rsTitulo"></h2>
+      <p>Si lo pagaste por el banco, la app ya lo registra con el aviso: aquí solo se quita de la lista.</p>
+      <button type="button" id="rsBanco" class="ancho">Lo pagué con banco o tarjeta</button>
+      <button type="button" id="rsEfectivo" class="sec ancho">Lo pagué en efectivo</button>
+      <button type="button" id="rsBorrar" class="sec ancho">Borrar, ya no va</button>
+      <button type="button" id="rsCancelar" class="sec ancho">Cancelar</button>
     </form>
   </dialog>
 

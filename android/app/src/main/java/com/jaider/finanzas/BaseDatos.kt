@@ -170,6 +170,27 @@ class BaseDatos private constructor(context: Context) : SQLiteOpenHelper(context
         return Cuentas(saldos, debo?.coerceAtLeast(0))
     }
 
+    /** Gastos que sabes que vienen y todavía no has pagado. No suman ni restan hasta pagarlos. */
+    fun pendientes(): JSONArray = JSONArray(ajuste("pendientes") ?: "[]")
+
+    fun agregarPendiente(nombre: String, monto: Long, cuando: String) {
+        val o = JSONObject().put("id", System.currentTimeMillis()).put("nombre", nombre)
+            .put("monto", monto).put("cuando", cuando)
+        guardarAjuste("pendientes", pendientes().put(o).toString())
+    }
+
+    /** Lo quita de la lista y lo devuelve; null si ya no estaba. */
+    fun quitarPendiente(id: Long): JSONObject? {
+        val lista = pendientes()
+        for (i in 0 until lista.length()) {
+            if (lista.getJSONObject(i).getLong("id") != id) continue
+            val quitado = lista.remove(i) as JSONObject
+            guardarAjuste("pendientes", lista.toString())
+            return quitado
+        }
+        return null
+    }
+
     /** Ingreso o gasto que ningún banco avisa. */
     fun anotar(tipo: String, monto: Long, nombre: String, fecha: Long) {
         val v = ContentValues().apply {
@@ -187,7 +208,7 @@ class BaseDatos private constructor(context: Context) : SQLiteOpenHelper(context
         readableDatabase.rawQuery("SELECT clave, valor FROM ajustes WHERE clave NOT LIKE 'nube_%' AND clave<>'pausa_hasta'", null).use {
             while (it.moveToNext()) ajustes.put(it.getString(0), it.getString(1))
         }
-        if (movimientos.length() == 0 && !ajustes.keys().asSequence().any { it.startsWith("saldo") || it.startsWith("deuda") }) return null
+        if (movimientos.length() == 0 && !ajustes.has("pendientes") && !ajustes.keys().asSequence().any { it.startsWith("saldo") || it.startsWith("deuda") }) return null
         return JSONObject().put("formato", 1).put("movimientos", movimientos).put("ajustes", ajustes)
     }
 
