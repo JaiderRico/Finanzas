@@ -282,6 +282,8 @@ class FinanzasPlugin : Plugin() {
                 base.tarjetasNuevas().forEach { (n, aviso) -> a.put(JSObject().put("numero", n).put("aviso", aviso)) }
             })
             put("pendientes", base.pendientes())
+            put("fijos", base.fijos())
+            put("transporte", base.transporte())
             put("saldos", JSObject().also { o -> cuentas.saldos.forEach { (c, v) -> o.put(c, v) } })
         })
     }
@@ -303,8 +305,30 @@ class FinanzasPlugin : Plugin() {
             call.getBoolean("credito")?.let { put("credito", if (it) 1 else 0) }
         }
         base.writableDatabase.update("movimientos", v, "id=?", arrayOf(id.toString()))
+        // Si este movimiento era el pago de un gasto pendiente, ese pendiente se cierra.
+        call.data.optLong("pendiente", 0).takeIf { it > 0 }?.let { base.quitarPendiente(it) }
         call.resolve()
         Nube.pronto(context)
+    }
+
+    @PluginMethod
+    fun guardarFijos(call: PluginCall) {
+        val lista = call.getArray("lista") ?: return call.reject("Falta la lista")
+        base.guardarAjuste("fijos", lista.toString())
+        Nube.pronto(context)
+        call.resolve()
+    }
+
+    @PluginMethod
+    fun guardarTransporte(call: PluginCall) {
+        val o = org.json.JSONObject()
+            .put("estudiantil", call.data.optLong("estudiantil", 0))
+            .put("personal", call.data.optLong("personal", 0))
+            .put("usa", if (call.getString("usa") == "personal") "personal" else "estudiantil")
+            .put("dias", call.data.optInt("dias", 0).coerceIn(0, 7))
+        base.guardarAjuste("transporte", o.toString())
+        Nube.pronto(context)
+        call.resolve()
     }
 
     /** Guarda lo que tienes y/o lo que debes hoy; desde ahora se suma y resta sobre eso. */

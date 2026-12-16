@@ -141,6 +141,11 @@ object Nube {
                 base.agregarPendiente(nombre, monto, cmd.optString("cuando").trim())
                 "Gasto pendiente anotado: $nombre, $monto"
             }
+            "pendiente_pagado" -> {
+                val quitado = base.quitarPendientePorNombre(cmd.optString("nombre"))
+                    ?: throw IllegalArgumentException("No encontré ese pendiente")
+                "Pendiente cerrado: ${quitado.getString("nombre")}"
+            }
             "saldo" -> {
                 val ahora = System.currentTimeMillis().toString()
                 val puestos = mutableListOf<String>()
@@ -182,6 +187,8 @@ object Nube {
             .put("debo", cuentas.debo ?: JSONObject.NULL)
             .put("movimientos", movimientos)
             .put("pendientes", base.pendientes())
+            .put("fijos", base.fijos())
+            .put("transporte", base.transporte())
             .put("claudeLog", registro)
     }
 

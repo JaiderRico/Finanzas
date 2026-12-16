@@ -69,6 +69,13 @@
         <div class="botones"><button type="button" id="abrirPendiente" class="sec">Agregar pendiente</button></div>
       </div>
 
+      <div class="tarjeta">
+        <h2>Gastos fijos</h2>
+        <p id="fijosTotal" class="nota"></p>
+        <ul id="fijos" class="porCuenta"></ul>
+        <div class="botones"><button type="button" id="abrirFijo" class="sec">Agregar fijo</button></div>
+      </div>
+
       <div class="tarjeta resumen">
         <div class="mes">
           <button type="button" id="mesAntes" class="redondo" aria-label="Mes anterior"><svg class="icono"><use href="#i-izq"/></svg></button>
@@ -155,6 +162,17 @@
         <p id="estadoLector" class="nota"></p>
       </details>
 
+      <div class="tarjeta" id="tarjetaTransporte">
+        <h2>Pasajes en metro</h2>
+        <p>Guarda lo que vale un viaje con cada cívica. Cuando pierdas la estudiantil, cambia a la personal.</p>
+        <label>Cívica que uso<select id="trUsa"><option value="estudiantil">Estudiantil</option><option value="personal">Personal</option></select></label>
+        <label>Un viaje con la estudiantil<input id="trEstudiantil" type="number" inputmode="numeric" min="0" step="1"></label>
+        <label>Un viaje con la personal<input id="trPersonal" type="number" inputmode="numeric" min="0" step="1"></label>
+        <label>Días a la semana que voy<input id="trDias" type="number" inputmode="numeric" min="0" max="7" step="1"></label>
+        <p id="trResumen" class="nota"></p>
+        <button type="button" id="trGuardar">Guardar</button>
+      </div>
+
       <div class="tarjeta" id="tarjetaActualizar">
         <h2>Actualizaciones</h2>
         <p id="estadoActualizar">Versión instalada: <b id="versionActual"></b>.</p>
@@ -239,6 +257,7 @@
       <label>Valor<input id="edMonto" type="number" inputmode="numeric" min="0" step="1"></label>
       <label>Comercio<input id="edComercio"></label>
       <label>Nota<input id="edNota"></label>
+      <label id="edPendienteFila">Es el pago de un gasto pendiente<select id="edPendiente"></select></label>
       <label id="edCreditoFila" class="fila"><input id="edCredito" type="checkbox"> Pagado con tarjeta de crédito</label>
       <label id="edDupFila" class="fila"><input id="edNoDup" type="checkbox"> Es un pago aparte, no repetido</label>
       <div class="botones">
@@ -316,6 +335,21 @@
       <button type="button" id="rsEfectivo" class="sec ancho">Lo pagué en efectivo</button>
       <button type="button" id="rsBorrar" class="sec ancho">Borrar, ya no va</button>
       <button type="button" id="rsCancelar" class="sec ancho">Cancelar</button>
+    </form>
+  </dialog>
+
+  <dialog id="fijo" class="hoja" aria-labelledby="fiTitulo">
+    <form method="dialog">
+      <div class="asa" aria-hidden="true"></div>
+      <h2 id="fiTitulo">Gasto fijo</h2>
+      <label>De qué es<input id="fiNombre"></label>
+      <label>Valor<input id="fiMonto" type="number" inputmode="numeric" min="1" step="1"></label>
+      <label>Días del mes en que se paga (ej. 15 o 15, 30)<input id="fiDias" inputmode="numeric"></label>
+      <div class="botones">
+        <button type="button" id="fiBorrar" class="peligro">Borrar</button>
+        <button type="button" id="fiCancelar" class="sec">Cancelar</button>
+        <button type="button" id="fiGuardar">Guardar</button>
+      </div>
     </form>
   </dialog>
 

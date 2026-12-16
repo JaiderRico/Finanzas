@@ -253,6 +253,62 @@ function pintarTarjetas() {
   $('misTarjetas').replaceChildren(...(lista.length ? lista : [el('li', 'nota', 'Todavía ninguno. Te pregunto cuando salga uno.')]));
 }
 
+let fijoEditando = null;
+const quincenaDe = (dia) => (dia <= 15 ? 1 : 2);
+
+function pintarFijos() {
+  const lista = datos.fijos || [];
+  const hoy = new Date().getDate();
+  const q = quincenaDe(hoy);
+  // Cada fecha de pago cuenta su valor completo (la funeraria el 15 y el 30 son dos pagos).
+  const deEsta = (f) => (f.dias || []).filter((d) => quincenaDe(d) === q).length * f.monto;
+  const t = datos.transporte || {};
+  const pasajes = pasajesQuincena(t);
+  const total = lista.reduce((s, f) => s + deEsta(f), 0) + pasajes;
+  $('fijosTotal').textContent = lista.length || pasajes
+    ? `Esta quincena (${q === 1 ? 'del 1 al 15' : 'del 16 al fin de mes'}): ${pesos.format(total)}${pasajes ? `, con ${pesos.format(pasajes)} de pasajes` : ''}.`
+    : 'Todavía no tienes gastos fijos.';
+  $('fijos').replaceChildren(...lista.map((f, i) => {
+    const li = el('li');
+    const boton = el('button', 'sec', 'Editar');
+    boton.type = 'button';
+    boton.onclick = () => abrirFijo(i);
+    const texto = el('span', '', f.nombre);
+    texto.append(el('br'), el('small', '', `${pesos.format(f.monto)} · día ${(f.dias || []).join(' y ')}`));
+    li.append(texto, boton);
+    return li;
+  }));
+}
+
+function abrirFijo(i) {
+  fijoEditando = i;
+  const f = i == null ? { nombre: '', monto: '', dias: [] } : datos.fijos[i];
+  $('fiNombre').value = f.nombre;
+  $('fiMonto').value = f.monto;
+  $('fiDias').value = (f.dias || []).join(', ');
+  $('fiBorrar').hidden = i == null;
+  $('fijo').showModal();
+}
+
+// Un viaje de ida y de vuelta por cada día que voy, durante dos semanas.
+function pasajesQuincena(t) {
+  const viaje = (t.usa === 'personal' ? t.personal : t.estudiantil) || 0;
+  return viaje * 2 * (t.dias || 0) * 2;
+}
+
+function pintarTransporte() {
+  const t = datos.transporte || {};
+  if ($('tarjetaTransporte').contains(document.activeElement) && document.activeElement.matches('input, select')) return;
+  $('trUsa').value = t.usa === 'personal' ? 'personal' : 'estudiantil';
+  $('trEstudiantil').value = t.estudiantil || '';
+  $('trPersonal').value = t.personal || '';
+  $('trDias').value = t.dias || '';
+  const viaje = (t.usa === 'personal' ? t.personal : t.estudiantil) || 0;
+  $('trResumen').textContent = viaje
+    ? `Con la ${t.usa === 'personal' ? 'personal' : 'estudiantil'}: ${pesos.format(viaje * 2)} por día, unos ${pesos.format(pasajesQuincena(t))} por quincena.`
+    : `Falta el valor del viaje con la ${t.usa === 'personal' ? 'personal' : 'estudiantil'}.`;
+}
+
 let resolviendo = null;
 
 function pintarPendientes() {
@@ -343,6 +399,8 @@ async function cargar() {
   }));
   pintarTarjetas();
   pintarPendientes();
+  pintarFijos();
+  pintarTransporte();
   pintarGraficas().catch(() => {});
   pintarDona();
   pintarLista($('lista'), datos.lista,
@@ -394,6 +452,9 @@ function editar(m) {
   $('edComercio').value = m.comercio || '';
   $('edNota').value = m.nota || '';
   $('edNoDup').checked = false;
+  const pend = datos.pendientes || [];
+  $('edPendienteFila').hidden = !pend.length;
+  $('edPendiente').replaceChildren(new Option('Ninguno', ''), ...pend.map((p) => new Option(`${p.nombre} · ${pesos.format(p.monto)}`, p.id)));
   $('edCredito').checked = !!m.esCredito;
   $('edDupFila').hidden = !m.duplicado_de;
   $('editor').showModal();
@@ -554,6 +615,35 @@ async function iniciar() {
   $('rsBorrar').onclick = () => { if (confirm('¿Borrar este pendiente?')) resolver(false); };
   $('rsCancelar').onclick = () => $('resolver').close();
 
+  $('abrirFijo').onclick = () => abrirFijo(null);
+  $('fiCancelar').onclick = () => $('fijo').close();
+  $('fiGuardar').onclick = async () => {
+    const dias = $('fiDias').value.split(/[^0-9]+/).map(Number).filter((d) => d >= 1 && d <= 31);
+    const nuevo = { nombre: $('fiNombre').value.trim(), monto: Math.round(Number($('fiMonto').value)) || 0, dias };
+    if (!nuevo.nombre || nuevo.monto <= 0 || !dias.length) return mensaje('Escribe de qué es, el valor y el día');
+    const lista = [...(datos.fijos || [])];
+    if (fijoEditando == null) lista.push(nuevo); else lista[fijoEditando] = nuevo;
+    await llamar('guardarFijos', { lista });
+    $('fijo').close();
+    cargar();
+  };
+  $('fiBorrar').onclick = async () => {
+    if (!confirm('¿Borrar este gasto fijo?')) return;
+    await llamar('guardarFijos', { lista: (datos.fijos || []).filter((_, i) => i !== fijoEditando) });
+    $('fijo').close();
+    cargar();
+  };
+  $('trGuardar').onclick = async () => {
+    await llamar('guardarTransporte', {
+      usa: $('trUsa').value,
+      estudiantil: Math.round(Number($('trEstudiantil').value)) || 0,
+      personal: Math.round(Number($('trPersonal').value)) || 0,
+      dias: Math.round(Number($('trDias').value)) || 0
+    });
+    mensaje('Guardado');
+    cargar();
+  };
+
   $('grAntes').onclick = $('mesAntes').onclick;
   $('grDespues').onclick = $('mesDespues').onclick;
   for (let h = 0; h < 24; h++) $('reHora').append(new Option(`${h % 12 || 12} ${h < 12 ? 'a. m.' : 'p. m.'}`, h));
@@ -610,6 +700,12 @@ async function iniciar() {
     cargar();
   };
 
+  $('edPendiente').onchange = () => {
+    const p = (datos.pendientes || []).find((x) => String(x.id) === $('edPendiente').value);
+    if (!p) return;
+    $('edTipo').value = 'compra';
+    if (!$('edComercio').value.trim()) $('edComercio').value = p.nombre;
+  };
   $('edCancelar').onclick = () => $('editor').close();
   $('edGuardar').onclick = async () => {
     const monto = $('edMonto').value.trim();
@@ -620,6 +716,7 @@ async function iniciar() {
       comercio: $('edComercio').value.trim(),
       nota: $('edNota').value.trim(),
       noDuplicado: $('edNoDup').checked,
+      pendiente: Number($('edPendiente').value) || 0,
       // Solo se guarda si la cambiaste; si no, se sigue deduciendo del aviso.
       ...($('edCredito').checked !== !!editando.esCredito && { credito: $('edCredito').checked })
     });

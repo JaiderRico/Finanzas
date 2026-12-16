@@ -191,6 +191,24 @@ class BaseDatos private constructor(context: Context) : SQLiteOpenHelper(context
         return null
     }
 
+    /** Gastos que se repiten (internet, funeraria…): nombre, valor y los días del mes en que se pagan. */
+    fun fijos(): JSONArray = JSONArray(ajuste("fijos") ?: "[]")
+
+    /** Cuánto cuesta ir y volver en metro, y a cuál cívica le toca ahora. */
+    fun transporte(): JSONObject = JSONObject(ajuste("transporte") ?: "{}")
+
+    /** Saca el pendiente cuyo nombre contiene [texto] (sin importar mayúsculas). Null si no hay. */
+    fun quitarPendientePorNombre(texto: String): JSONObject? {
+        val buscado = texto.trim().lowercase()
+        if (buscado.isEmpty()) return null
+        val lista = pendientes()
+        for (i in 0 until lista.length()) {
+            val nombre = lista.getJSONObject(i).getString("nombre").lowercase()
+            if (nombre.contains(buscado) || buscado.contains(nombre)) return quitarPendiente(lista.getJSONObject(i).getLong("id"))
+        }
+        return null
+    }
+
     /** Ingreso o gasto que ningún banco avisa. */
     fun anotar(tipo: String, monto: Long, nombre: String, fecha: Long) {
         val v = ContentValues().apply {
@@ -208,7 +226,7 @@ class BaseDatos private constructor(context: Context) : SQLiteOpenHelper(context
         readableDatabase.rawQuery("SELECT clave, valor FROM ajustes WHERE clave NOT LIKE 'nube_%' AND clave<>'pausa_hasta'", null).use {
             while (it.moveToNext()) ajustes.put(it.getString(0), it.getString(1))
         }
-        if (movimientos.length() == 0 && !ajustes.has("pendientes") && !ajustes.keys().asSequence().any { it.startsWith("saldo") || it.startsWith("deuda") }) return null
+        if (movimientos.length() == 0 && !ajustes.has("pendientes") && !ajustes.has("fijos") && !ajustes.has("transporte") && !ajustes.keys().asSequence().any { it.startsWith("saldo") || it.startsWith("deuda") }) return null
         return JSONObject().put("formato", 1).put("movimientos", movimientos).put("ajustes", ajustes)
     }
 
