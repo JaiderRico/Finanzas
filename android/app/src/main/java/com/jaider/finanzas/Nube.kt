@@ -150,6 +150,17 @@ object Nube {
                 base.guardarFijo(nombre, monto, q)
                 "Gasto fijo guardado: $nombre, $monto, con la quincena del ${q.joinToString(" y ")}"
             }
+            "transporte" -> {
+                val actual = base.transporte()
+                val usa = cmd.optString("usa", actual.optString("usa", "estudiantil"))
+                val o = JSONObject()
+                    .put("estudiantil", cmd.optLong("estudiantil", actual.optLong("estudiantil", 0)))
+                    .put("personal", cmd.optLong("personal", actual.optLong("personal", 0)))
+                    .put("usa", if (usa == "personal") "personal" else "estudiantil")
+                    .put("dias", cmd.optInt("dias", actual.optInt("dias", 0)).coerceIn(0, 7))
+                base.guardarAjuste("transporte", o.toString())
+                "Pasajes guardados: estudiantil ${o.getLong("estudiantil")}, personal ${o.getLong("personal")}, ${o.getInt("dias")} días, usa la ${o.getString("usa")}"
+            }
             "pendiente_pagado" -> {
                 val quitado = base.quitarPendientePorNombre(cmd.optString("nombre"))
                     ?: throw IllegalArgumentException("No encontré ese pendiente")

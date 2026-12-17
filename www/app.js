@@ -284,6 +284,26 @@ function pintarFijos() {
   }));
 }
 
+function pintarSugeridos() {
+  $('fijosSugeridos').replaceChildren(...(datos.fijosSugeridos || []).slice(0, 1).map((s) => {
+    const caja = el('div', 'tarjeta pregunta');
+    const botones = el('div', 'opciones');
+    const si = el('button', '', 'Sí, es fijo');
+    si.type = 'button';
+    si.onclick = async () => { await llamar('aceptarFijoSugerido', { nombre: s.nombre, monto: s.monto, q: s.q }); cargar(); };
+    const no = el('button', 'sec', 'No es fijo');
+    no.type = 'button';
+    no.onclick = async () => { await llamar('ignorarFijoSugerido', { clave: s.clave }); cargar(); };
+    botones.append(si, no);
+    caja.append(
+      el('h2', '', '¿Es un gasto fijo?'),
+      el('p', 'nota', `Pagaste «${s.nombre}» por ${pesos.format(s.monto)} ${s.veces} veces, más o menos en las mismas fechas. Si lo dices, lo cuento con la quincena del ${s.q.join(' y ')}.`),
+      botones
+    );
+    return caja;
+  }));
+}
+
 function abrirFijo(i) {
   fijoEditando = i;
   const f = i == null ? { nombre: '', monto: '' } : datos.fijos[i];
@@ -406,6 +426,7 @@ async function cargar() {
   pintarTarjetas();
   pintarPendientes();
   pintarFijos();
+  pintarSugeridos();
   pintarTransporte();
   pintarGraficas().catch(() => {});
   pintarDona();

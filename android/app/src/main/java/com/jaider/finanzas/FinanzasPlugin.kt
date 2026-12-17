@@ -283,6 +283,12 @@ class FinanzasPlugin : Plugin() {
             })
             put("pendientes", base.pendientes())
             put("fijos", base.fijos())
+            put("fijosSugeridos", JSArray().also { a ->
+                base.fijosSugeridos().forEach { s ->
+                    a.put(JSObject().put("clave", s.clave).put("nombre", s.comercio).put("monto", s.monto)
+                        .put("veces", s.veces).put("q", JSArray(s.quincenas)))
+                }
+            })
             put("transporte", base.transporte())
             put("saldos", JSObject().also { o -> cuentas.saldos.forEach { (c, v) -> o.put(c, v) } })
         })
@@ -309,6 +315,23 @@ class FinanzasPlugin : Plugin() {
         call.data.optLong("pendiente", 0).takeIf { it > 0 }?.let { base.quitarPendiente(it) }
         call.resolve()
         Nube.pronto(context)
+    }
+
+    @PluginMethod
+    fun aceptarFijoSugerido(call: PluginCall) {
+        val q = call.getArray("q") ?: return call.reject("Falta la quincena")
+        val nombre = call.getString("nombre")?.trim().orEmpty()
+        val monto = call.data.optLong("monto", 0)
+        if (nombre.isEmpty() || monto <= 0) return call.reject("Datos incompletos")
+        base.guardarFijo(nombre, monto, (0 until q.length()).map { q.getInt(it) })
+        Nube.pronto(context)
+        call.resolve()
+    }
+
+    @PluginMethod
+    fun ignorarFijoSugerido(call: PluginCall) {
+        base.ignorarFijoSugerido(call.getString("clave") ?: return call.reject("Falta la clave"))
+        call.resolve()
     }
 
     @PluginMethod

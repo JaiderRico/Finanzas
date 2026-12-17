@@ -206,6 +206,24 @@ class BaseDatos private constructor(context: Context) : SQLiteOpenHelper(context
         guardarAjuste("fijos", lista.toString())
     }
 
+    /** Pagos repetidos que todavía no son un gasto fijo ni dijiste que no lo son. */
+    fun fijosSugeridos(): List<Fijos.Sugerido> {
+        val ignorados = (ajuste("fijos_ignorados") ?: "").split('\n').filter { it.isNotEmpty() }.toSet()
+        val lista = fijos()
+        val conocidos = (0 until lista.length()).map { lista.getJSONObject(it).getString("nombre").lowercase() }
+        val pagos = mutableListOf<Fijos.Pago>()
+        readableDatabase.rawQuery(
+            "SELECT comercio, monto, fecha FROM movimientos WHERE tipo='compra' AND comercio IS NOT NULL AND monto>0 " +
+                "AND duplicado_de IS NULL AND prueba=0 AND fecha>? ORDER BY fecha",
+            arrayOf((System.currentTimeMillis() - 150L * 24 * 60 * 60_000).toString())
+        ).use { while (it.moveToNext()) pagos += Fijos.Pago(it.getString(0), it.getLong(1), it.getLong(2)) }
+        return Fijos.detectar(pagos, conocidos, ignorados)
+    }
+
+    fun ignorarFijoSugerido(clave: String) {
+        guardarAjuste("fijos_ignorados", ((ajuste("fijos_ignorados") ?: "") + "\n" + clave).trim())
+    }
+
     /** Cuánto cuesta ir y volver en metro, y a cuál cívica le toca ahora. */
     fun transporte(): JSONObject = JSONObject(ajuste("transporte") ?: "{}")
 
