@@ -36,6 +36,7 @@ jobs:
       - name: Preparar el proyecto
         run: |
           npm ci
+          node --test herramientas/quincena.test.js
           npx cap sync android
           echo "VERSION=$(tr -d '[:space:]' < version.txt)" >> "$GITHUB_ENV"
 

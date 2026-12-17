@@ -402,6 +402,128 @@ function pintarDona() {
   $('dona').replaceChildren(caja);
 }
 
+// ---- Quincena: cuánto llegó y en qué se fue ----
+const Q = window.Quincena;
+const diaCorto = new Intl.DateTimeFormat('es-CO', { day: 'numeric', month: 'short' });
+let quincena = Q.quincenaDe(new Date());
+const conMenos = (v) => `${v < 0 ? '−' : ''}${pesos.format(Math.abs(v))}`;
+const fechaCorta = (d) => diaCorto.format(d).replace('.', '');
+
+function filaMov(m) {
+  const li = el('li');
+  const texto = el('span', '', nombreDe(m));
+  const detalle = [fechaCorta(new Date(m.fecha))];
+  if (m.fijoNombre) detalle.push(m.fijoNombre);
+  texto.append(el('br'), el('small', '', detalle.join(' · ')));
+  if (m.items.length) {
+    const items = el('ul', 'items');
+    items.append(...m.items.map((it) => el('li', '', it.valor ? `${it.nombre} · ${pesos.format(it.valor)}` : it.nombre)));
+    texto.append(items);
+  }
+  li.append(texto, el('b', '', pesos.format(m.monto)));
+  return li;
+}
+
+function rubroPlegable(nombre, color, total, base, extra, contenido) {
+  const d = el('details', 'rubro');
+  const s = el('summary');
+  const punto = el('i', 'punto');
+  punto.style.background = color;
+  const nom = el('span', 'nom', nombre);
+  if (extra) nom.append(el('small', '', extra));
+  s.append(punto, nom, el('b', '', `${pesos.format(total)}`), el('small', 'pct', `${Math.round((total / base) * 100)} %`), icono('der'));
+  d.append(s, contenido);
+  return d;
+}
+
+async function pintarQuincena() {
+  const pedida = quincena;
+  const { desde, hasta } = Q.ventana(pedida);
+  const r = await llamar('movimientos', { desde: desde.getTime(), hasta: hasta.getTime() });
+  if (pedida !== quincena) return;
+  const fijos = (r.fijos || []).map((f) => ({ ...f, q: quincenasDe(f) }));
+  const pasajes = pasajesQuincena(r.transporte || {});
+  const res = Q.resumen({ lista: r.lista, fijos, pasajes, q: pedida.q });
+  const nombreMes = desde.toLocaleDateString('es-CO', { month: 'long' });
+  $('qNombre').textContent = `Quincena del ${pedida.q} · ${nombreMes}`;
+  $('qFechas').textContent = `Del ${fechaCorta(desde)} al ${fechaCorta(new Date(hasta.getTime() - 864e5))}`;
+  $('qDespues').disabled = Q.igual(pedida, Q.quincenaDe(new Date()));
+  $('qLibre').textContent = conMenos(res.libre);
+  $('qLibre').classList.toggle('menos', res.libre < 0);
+  $('qLlego').textContent = pesos.format(res.llego);
+  $('qGastado').textContent = pesos.format(res.gastado);
+  $('qFalta').textContent = pesos.format(res.faltaFijos + res.pasajes);
+  $('qNota').textContent = res.llego
+    ? `${pesos.format(res.llego)} que llegó − ${pesos.format(res.gastado)} gastado − ${pesos.format(res.faltaFijos)} de fijos sin pagar − ${pesos.format(res.pasajes)} de pasajes (estimado).`
+    : 'Todavía no hay ingresos en esta quincena. Cuando te llegue la plata, se resta de ahí.';
+
+  // Barra: cada rubro, los pasajes estimados y lo que queda libre, sobre lo que llegó.
+  const usado = res.gastado + res.pasajes;
+  const base = Math.max(res.llego, usado);
+  const partes = res.rubros.map((g, i) => ({ ...g, color: `var(--c${g.nombre === 'Otros' ? 6 : Math.min(i + 1, 5)})` }));
+  if (!res.llego && !res.gastado) {
+    $('qBase').textContent = '';
+    $('qBarra').replaceChildren();
+    $('qBarra').hidden = true;
+    $('qRubros').replaceChildren(vacio('Nada en esta quincena', 'Cuando te llegue plata o compres algo, aquí verás en qué se fue.'));
+  } else {
+    $('qBarra').hidden = false;
+    $('qBase').textContent = res.llego
+      ? `De ${pesos.format(res.llego)} que te llegó${usado > res.llego ? ' (gastaste más de lo que llegó)' : ''}. Toca un rubro para ver el detalle.`
+      : 'Sin ingresos en esta quincena: se compara con lo gastado. Toca un rubro para ver el detalle.';
+    const tramos = [...partes.map((p) => [p.nombre, p.total, p.color, ''])];
+    if (res.pasajes) tramos.push(['Pasajes (estimado)', res.pasajes, 'var(--c6)', 'estimado']);
+    if (res.llego > usado) tramos.push(['Libre', res.llego - usado, 'var(--gris-suave)', 'libre']);
+    $('qBarra').setAttribute('aria-label', tramos.map(([n, v]) => `${n}: ${pesos.format(v)}`).join(', '));
+    $('qBarra').replaceChildren(...tramos.map(([n, v, color, clase]) => {
+      const i = el('i', clase);
+      i.style.width = `${(v / base) * 100}%`;
+      i.style.setProperty('--color', color);
+      i.title = `${n}: ${pesos.format(v)}`;
+      return i;
+    }));
+    const filas = partes.map((p) => {
+      const lista = el('ul', 'porCuenta movsRubro');
+      lista.append(...p.movs.map(filaMov));
+      return rubroPlegable(p.nombre, p.color, p.total, base, `${p.movs.length} ${p.movs.length === 1 ? 'pago' : 'pagos'}`, lista);
+    });
+    if (res.pasajes) {
+      const t = r.transporte || {};
+      filas.push(rubroPlegable('Pasajes', 'var(--c6)', res.pasajes, base, 'estimado',
+        el('p', 'nota', `Calculado con tu tarifa: ida y vuelta, ${t.dias || 0} días por semana, dos semanas. No sale de un aviso del banco.`)));
+      filas[filas.length - 1].classList.add('estimado');
+    }
+    if (res.llego > usado) {
+      const libre = el('div', 'rubro libre');
+      const punto = el('i', 'punto');
+      punto.style.background = 'var(--gris-suave)';
+      libre.append(punto, el('span', 'nom', 'Sin gastar'), el('b', '', pesos.format(res.llego - usado)),
+        el('small', 'pct', `${Math.round(((res.llego - usado) / base) * 100)} %`));
+      filas.push(libre);
+    }
+    $('qRubros').replaceChildren(...filas);
+  }
+
+  const fila = (nombre, detalle, estado, clase) => {
+    const li = el('li');
+    const texto = el('span', '', nombre);
+    texto.append(el('br'), el('small', '', detalle));
+    li.append(texto, el('span', `etiqueta ${clase}`, estado));
+    return li;
+  };
+  const filasFijos = res.fijos.map((f) => f.listo
+    ? fila(f.nombre, `Planeado ${pesos.format(f.monto)} · pagaste ${pesos.format(f.pagado)}`, '✓ Pagado', 'pagado')
+    : fila(f.nombre, `Planeado ${pesos.format(f.monto)}`, 'Falta', 'revisar'));
+  if (res.pasajes) filasFijos.push(fila('Pasajes (estimado)', `${pesos.format(res.pasajes)} para la quincena`, 'Estimado', ''));
+  $('qFijos').replaceChildren(...(filasFijos.length ? filasFijos
+    : [el('li', 'nota', `No tienes gastos fijos con la quincena del ${pedida.q}. Agrégalos en Movimientos → Gastos fijos.`)]));
+}
+
+function moverQuincena(paso) {
+  quincena = Q.mover(quincena, paso);
+  pintarQuincena().catch(() => {});
+}
+
 async function cargar() {
   const hasta = new Date(mes.getFullYear(), mes.getMonth() + 1, 1);
   datos = await llamar('movimientos', { desde: mes.getTime(), hasta: hasta.getTime() });
@@ -429,6 +551,7 @@ async function cargar() {
   pintarSugeridos();
   pintarTransporte();
   pintarGraficas().catch(() => {});
+  pintarQuincena().catch(() => {});
   pintarDona();
   pintarLista($('lista'), datos.lista,
     ['Sin movimientos este mes', 'Cuando tu banco avise una compra, aparece aquí sola.'], { totales: true });
@@ -672,6 +795,8 @@ async function iniciar() {
   };
 
   $('grAntes').onclick = $('mesAntes').onclick;
+  $('qAntes').onclick = () => moverQuincena(-1);
+  $('qDespues').onclick = () => moverQuincena(1);
   $('grDespues').onclick = $('mesDespues').onclick;
   for (let h = 0; h < 24; h++) $('reHora').append(new Option(`${h % 12 || 12} ${h < 12 ? 'a. m.' : 'p. m.'}`, h));
   const resumen = await llamar('leerResumen');

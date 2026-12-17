@@ -103,6 +103,31 @@
     </section>
 
     <section id="v-graficas" hidden>
+      <div class="tarjeta resumen">
+        <div class="mes">
+          <button type="button" id="qAntes" class="redondo" aria-label="Quincena anterior"><svg class="icono"><use href="#i-izq"/></svg></button>
+          <span><strong id="qNombre"></strong><small id="qFechas" class="rotulo"></small></span>
+          <button type="button" id="qDespues" class="redondo" aria-label="Quincena siguiente"><svg class="icono"><use href="#i-der"/></svg></button>
+        </div>
+        <small class="rotulo">Te queda libre</small>
+        <div id="qLibre" class="balance"></div>
+        <div class="chips">
+          <div class="chip ingreso"><small>Te llegó</small><b id="qLlego"></b></div>
+          <div class="chip gasto"><small>Gastado</small><b id="qGastado"></b></div>
+          <div class="chip pago"><small>Falta pagar</small><b id="qFalta"></b></div>
+        </div>
+        <p id="qNota" class="nota cuenta-libre"></p>
+      </div>
+      <div class="tarjeta">
+        <h2>En qué se fue la quincena</h2>
+        <p id="qBase" class="nota"></p>
+        <div id="qBarra" class="apilada" role="img"></div>
+        <div id="qRubros" class="rubros"></div>
+      </div>
+      <div class="tarjeta">
+        <h2>Gastos fijos de la quincena</h2>
+        <ul id="qFijos" class="porCuenta fijosQ"></ul>
+      </div>
       <div class="tarjeta">
         <div class="mes">
           <button type="button" id="grAntes" class="redondo" aria-label="Mes anterior"><svg class="icono"><use href="#i-izq"/></svg></button>
@@ -368,6 +393,7 @@
   </dialog>
 
   <div id="mensaje" role="status" hidden></div>
+  <script src="quincena.js"></script>
   <script src="app.js"></script>
 </body>
 </html>
