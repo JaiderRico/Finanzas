@@ -32,6 +32,7 @@ const SVG = 'http://www.w3.org/2000/svg';
 let mes = new Date(new Date().getFullYear(), new Date().getMonth(), 1);
 let datos = { lista: [], porRevisar: [] };
 let editando = null;
+let rubroEditor = '';
 let faltaAntes = null;
 
 function el(etiqueta, clase, texto) {
@@ -82,7 +83,7 @@ function vacio(titulo, texto) {
   return caja;
 }
 
-const nombreDe = (m) => m.comercio || m.titulo || TIPOS[m.tipo];
+const nombreDe = (m) => m.comercio || (m.tipo === 'pago_tarjeta' ? 'Abono a la tarjeta de crédito' : m.titulo || TIPOS[m.tipo]);
 
 function conSigno(m) {
   if (m.monto == null) return '—';
@@ -100,12 +101,15 @@ function fila(m, conMotivo) {
   circulo.append(icono(m.tipo));
   const centro = el('span', 'centro');
   centro.append(el('span', 'nombre', nombreDe(m)));
-  centro.append(el('small', '', `${APPS[m.paquete] || 'Nu'} · ${hora.format(m.fecha)}`));
+  const linea = [APPS[m.paquete] || 'Nu', hora.format(m.fecha)];
+  if (m.tipo === 'compra' && !m.duplicado_de) linea.push(rubroDeMov(m));
+  centro.append(el('small', '', linea.join(' · ')));
   const marcas = el('span', 'marcas');
   if (m.duplicado_de) marcas.append(el('span', 'etiqueta', 'Repetido: no suma'));
   else if (m.revisar) marcas.append(el('span', 'etiqueta revisar', 'Revisar'));
   if (m.tipo === 'transferencia_propia') marcas.append(el('span', 'etiqueta', 'Entre mis cuentas'));
-  if (m.tipo === 'compra' && m.esCredito) marcas.append(el('span', 'etiqueta', 'Crédito'));
+  if (m.tipo === 'compra' && m.esCredito) marcas.append(el('span', 'etiqueta credito', 'Tarjeta de crédito'));
+  if (m.tipo === 'pago_tarjeta' && !m.duplicado_de) marcas.append(el('span', 'etiqueta credito', 'No es gasto'));
   if (m.prueba) marcas.append(el('span', 'etiqueta', 'Prueba'));
   if (marcas.childNodes.length) centro.append(marcas);
   if (conMotivo && m.motivo) centro.append(el('small', '', m.motivo));
@@ -365,25 +369,21 @@ function pintarDona() {
     $('dona').replaceChildren(vacio('Aún hay poco para graficar', 'Con dos compras o más verás en qué se va la plata.'));
     return;
   }
-  const porComercio = new Map();
+  const porRubro = new Map();
   for (const m of compras) {
-    const nombre = (m.comercio || 'Sin comercio').trim();
-    const clave = nombre.toLowerCase();
-    const previo = porComercio.get(clave) || { nombre, total: 0 };
+    const nombre = rubroDeMov(m);
+    const previo = porRubro.get(nombre) || { nombre, total: 0 };
     previo.total += m.monto;
-    porComercio.set(clave, previo);
+    porRubro.set(nombre, previo);
   }
-  const orden = [...porComercio.values()].sort((a, b) => b.total - a.total);
-  const partes = orden.slice(0, 5);
-  const resto = orden.slice(5).reduce((t, p) => t + p.total, 0);
-  if (resto) partes.push({ nombre: 'Otros', total: resto, otros: true });
+  const partes = [...porRubro.values()].sort((a, b) => (a.nombre === 'Otros') - (b.nombre === 'Otros') || b.total - a.total);
   const total = partes.reduce((t, p) => t + p.total, 0);
 
-  const dibujo = svg('svg', { viewBox: '0 0 42 42', role: 'img', 'aria-label': 'Gastos del mes por comercio' });
+  const dibujo = svg('svg', { viewBox: '0 0 42 42', role: 'img', 'aria-label': 'Gastos del mes por rubro' });
   const leyenda = el('ul', 'leyenda');
   let inicio = 0;
-  partes.forEach((p, i) => {
-    const color = `var(--c${p.otros ? 6 : i + 1})`;
+  partes.forEach((p) => {
+    const color = colorRubro(p.nombre);
     const pct = (p.total / total) * 100;
     // Radio 15.915: la circunferencia mide 100, así cada tramo es su porcentaje.
     const arco = svg('circle', { cx: 21, cy: 21, r: 15.915, 'stroke-dasharray': `${pct} ${100 - pct}`, 'stroke-dashoffset': -inicio });
@@ -393,7 +393,7 @@ function pintarDona() {
     const li = el('li');
     const punto = el('i');
     punto.style.background = color;
-    li.append(punto, el('span', '', p.nombre), el('b', '', `${Math.round(pct)} %`));
+    li.append(punto, el('span', '', p.nombre), el('b', '', pesos.format(p.total)));
     li.title = `${p.nombre}: ${pesos.format(p.total)}`;
     leyenda.append(li);
   });
@@ -402,20 +402,130 @@ function pintarDona() {
   $('dona').replaceChildren(caja);
 }
 
-// ---- Quincena: cuánto llegó y en qué se fue ----
+// ---- Rubros: la app pregunta una vez por cada comercio y lo recuerda ----
 const Q = window.Quincena;
+const ETIQUETA_RUBRO = { Comida: 'Comida / domicilios' };
+const COLOR_RUBRO = { 'Gastos fijos': 1, Supermercado: 4, Comida: 2, Transporte: 3, Salud: 7, Hogar: 5, Ocio: 8, Otros: 6 };
+const LIBRES = [1, 5, 7, 3, 8, 2, 4];
+const reglas = () => datos.rubros || [];
+const fijosConQ = () => (datos.fijos || []).map((f) => ({ ...f, q: quincenasDe(f) }));
+const rubroDeMov = (m) => Q.rubroDe(m, fijosConQ(), reglas()).rubro;
+const saltados = new Set();
+
+function colorRubro(nombre) {
+  if (COLOR_RUBRO[nombre]) return `var(--c${COLOR_RUBRO[nombre]})`;
+  let h = 0;
+  for (const c of String(nombre)) h = (h * 31 + c.charCodeAt(0)) >>> 0;
+  return `var(--c${LIBRES[h % LIBRES.length]})`;
+}
+
+// Los rubros para elegir: los de siempre y los que ya inventaste.
+function rubrosElegibles() {
+  const propios = reglas().map((r) => r.rubro).filter((r) => r && !Q.RUBROS.includes(r));
+  return [...Q.RUBROS, ...new Set(propios)];
+}
+
+async function guardarRubro(comercio, rubro) {
+  await llamar('guardarRubro', { comercio, rubro });
+  datos.rubros = Q.ponerRegla(reglas(), comercio, rubro);
+  mensaje(rubro ? `Listo: ${comercio} → ${rubro}` : `Olvidé el rubro de ${comercio}`);
+  cargar();
+}
+
+function pintarRubrosNuevos() {
+  const faltan = Q.sinRubro(datos.lista, fijosConQ(), reglas()).filter((c) => !saltados.has(Q.clave(c.comercio)));
+  const c = faltan[0];
+  if (!c) return $('rubrosNuevos').replaceChildren();
+  const caja = el('div', 'tarjeta pregunta rubroPregunta');
+  const cabeza = el('div', 'cabeza');
+  const insignia = el('span', 'insignia');
+  insignia.append(icono('etiqueta'));
+  const titulo = el('span');
+  titulo.append(el('h2', '', `¿Qué es «${c.comercio}»?`),
+    el('small', '', `${veces(c.veces, 'compra', 'compras')} este mes · ${pesos.format(c.total)}`));
+  cabeza.append(insignia, titulo);
+  const botones = el('div', 'chips-rubro');
+  botones.append(...Q.RUBROS.map((r) => {
+    const b = el('button', 'chip-rubro', ETIQUETA_RUBRO[r] || r);
+    b.type = 'button';
+    b.style.setProperty('--color', colorRubro(r));
+    b.onclick = () => guardarRubro(c.comercio, r);
+    return b;
+  }));
+  const otro = el('button', 'chip-rubro otro', 'Otro…');
+  otro.type = 'button';
+  otro.onclick = () => abrirRubro(c.comercio, '');
+  botones.append(otro);
+  const despues = el('button', 'sec', faltan.length > 2 ? `Ahora no (quedan ${faltan.length - 1})` : faltan.length === 2 ? 'Ahora no (queda 1)' : 'Ahora no');
+  despues.type = 'button';
+  despues.onclick = () => { saltados.add(Q.clave(c.comercio)); pintarRubrosNuevos(); };
+  const pie = el('div', 'botones');
+  pie.append(despues);
+  caja.append(cabeza, el('p', 'nota', 'Lo aprendo una vez y lo uso siempre, también con lo de antes. Lo puedes cambiar en Ajustes.'), botones, pie);
+  $('rubrosNuevos').replaceChildren(caja);
+}
+
+function pintarMisRubros() {
+  const lista = [...reglas()].sort((a, b) => a.rubro.localeCompare(b.rubro, 'es') || a.comercio.localeCompare(b.comercio, 'es'));
+  $('misRubros').replaceChildren(...(lista.length ? lista.map((r) => {
+    const li = el('li');
+    const texto = el('span', 'regla');
+    const pill = el('span', 'pill-rubro', r.rubro);
+    pill.style.setProperty('--color', colorRubro(r.rubro));
+    texto.append(el('span', 'nom', r.comercio), pill);
+    const b = el('button', 'sec', 'Cambiar');
+    b.type = 'button';
+    b.onclick = () => abrirRubro(r.comercio, r.rubro);
+    li.append(texto, b);
+    return li;
+  }) : [el('li', 'nota', 'Todavía ninguno. Cuando un comercio salga sin rubro, te pregunto.')]));
+}
+
+let rubroAbierto = { comercio: '', elegido: '' };
+
+function pintarOpcionesRubro() {
+  $('ruOpciones').replaceChildren(...rubrosElegibles().map((r) => {
+    const b = el('button', 'chip-rubro', ETIQUETA_RUBRO[r] || r);
+    b.type = 'button';
+    b.setAttribute('role', 'radio');
+    b.setAttribute('aria-checked', String(rubroAbierto.elegido === r));
+    b.style.setProperty('--color', colorRubro(r));
+    b.onclick = () => { rubroAbierto.elegido = r; $('ruNuevo').value = ''; pintarOpcionesRubro(); };
+    return b;
+  }));
+}
+
+function abrirRubro(comercio, actual) {
+  rubroAbierto = { comercio: comercio || '', elegido: actual || '' };
+  $('ruComercioFila').hidden = !!comercio;
+  $('ruComercio').value = '';
+  $('ruTitulo').textContent = comercio ? `¿Qué es «${comercio}»?` : 'Enseñar un comercio';
+  $('ruAyuda').textContent = comercio
+    ? 'Todo lo que compres ahí irá a este rubro, también lo de antes.'
+    : 'Escríbelo como sale en el aviso del banco. Basta con una parte del nombre.';
+  $('ruNuevo').value = '';
+  $('ruBorrar').hidden = !actual;
+  pintarOpcionesRubro();
+  $('rubro').showModal();
+}
+
+// ---- Quincena: cuánto llegó y en qué se fue ----
 const diaCorto = new Intl.DateTimeFormat('es-CO', { day: 'numeric', month: 'short' });
 let quincena = Q.quincenaDe(new Date());
 const conMenos = (v) => `${v < 0 ? '−' : ''}${pesos.format(Math.abs(v))}`;
 const fechaCorta = (d) => diaCorto.format(d).replace('.', '');
 
-function filaMov(m) {
+function filaMov(m, { conRubro = false, tarjeta = false, abono = false } = {}) {
   const li = el('li');
-  const texto = el('span', '', nombreDe(m));
+  const texto = el('span', '', abono ? 'Abono a la tarjeta' : nombreDe(m));
   const detalle = [fechaCorta(new Date(m.fecha))];
   if (m.fijoNombre) detalle.push(m.fijoNombre);
+  if (conRubro && m.rubro) detalle.push(m.rubro);
+  if (abono) detalle.push(APPS[m.paquete] || 'Nu');
   texto.append(el('br'), el('small', '', detalle.join(' · ')));
-  if (m.items.length) {
+  if (tarjeta && m.esCredito) texto.append(el('span', 'etiqueta credito', 'Tarjeta'));
+  if (abono) texto.append(el('span', 'etiqueta', 'No es gasto'));
+  if (m.items && m.items.length) {
     const items = el('ul', 'items');
     items.append(...m.items.map((it) => el('li', '', it.valor ? `${it.nombre} · ${pesos.format(it.valor)}` : it.nombre)));
     texto.append(items);
@@ -424,15 +534,83 @@ function filaMov(m) {
   return li;
 }
 
-function rubroPlegable(nombre, color, total, base, extra, contenido) {
+// Una fila que se abre: punto de color, nombre, total y (si hay base) el porcentaje.
+function rubroPlegable(nombre, color, total, base, extra, contenido, signo = '') {
   const d = el('details', 'rubro');
   const s = el('summary');
   const punto = el('i', 'punto');
   punto.style.background = color;
   const nom = el('span', 'nom', nombre);
   if (extra) nom.append(el('small', '', extra));
-  s.append(punto, nom, el('b', '', `${pesos.format(total)}`), el('small', 'pct', `${Math.round((total / base) * 100)} %`), icono('der'));
+  s.append(punto, nom, el('b', '', `${signo}${pesos.format(total)}`));
+  if (base) s.append(el('small', 'pct', `${Math.round((total / base) * 100)} %`));
+  s.append(icono('der'));
   d.append(s, contenido);
+  return d;
+}
+
+const veces = (n, una, varias) => `${n} ${n === 1 ? una : varias}`;
+
+function listaMovs(movs, opciones) {
+  const ul = el('ul', 'porCuenta movsRubro');
+  ul.append(...movs.map((m) => filaMov(m, opciones)));
+  return ul;
+}
+
+function pintarBloques(res, r) {
+  // 1. Plata en cuentas (liquidez): lo de hoy, por cuenta.
+  const saldos = r.saldos || {};
+  const cuentas = Object.entries(CUENTAS).filter(([c]) => saldos[c] != null);
+  $('lqTotal').textContent = r.tengo == null ? '—' : conMenos(r.tengo);
+  $('lqTotal').classList.toggle('menos', (r.tengo || 0) < 0);
+  $('lqCuentas').replaceChildren(...cuentas.map(([c, n]) => {
+    const li = el('li');
+    li.append(el('span', '', n), el('b', '', conMenos(saldos[c])));
+    return li;
+  }));
+  const flujo = [`entró ${pesos.format(res.llego)}`];
+  if (res.debito.total + res.efectivo.total) flujo.push(`salió ${pesos.format(res.debito.total + res.efectivo.total)} en compras`);
+  if (res.tarjeta.pagado) flujo.push(`${pesos.format(res.tarjeta.pagado)} fue a la tarjeta`);
+  $('lqNota').textContent = cuentas.length
+    ? `En esta quincena ${flujo.join(', ')}. Si el banco muestra unos pesos de diferencia no pasa nada; para cuadrar, toca Ajustar en Movimientos.`
+    : 'Todavía no has escrito cuánto tienes. Ve a Movimientos → Ajustar y escribe lo que ves en cada cuenta.';
+
+  // 2. Tarjeta de crédito: lo que debes hoy, compras con ella y abonos de la quincena.
+  const t = res.tarjeta;
+  $('tcDebo').textContent = r.debo == null ? '—' : pesos.format(r.debo);
+  const filas = [];
+  filas.push(t.compras.length
+    ? rubroPlegable('Compras con la tarjeta', 'var(--pago)', t.comprado, 0, `${veces(t.compras.length, 'compra', 'compras')} · suben la deuda`,
+      listaMovs(t.compras, { conRubro: true }), '+')
+    : filaQuieta('Compras con la tarjeta', 'Ninguna en esta quincena', 'var(--pago)'));
+  filas.push(t.pagos.length
+    ? rubroPlegable('Abonos a la tarjeta', 'var(--ingreso)', t.pagado, 0, `${veces(t.pagos.length, 'abono', 'abonos')} · bajan la deuda`,
+      listaMovs(t.pagos, { abono: true }), '−')
+    : filaQuieta('Abonos a la tarjeta', 'Ninguno en esta quincena', 'var(--ingreso)'));
+  $('tcFilas').replaceChildren(...filas);
+  const cambio = t.comprado - t.pagado;
+  $('tcNota').textContent = (r.debo == null ? 'Escribe cuánto debes en Movimientos → Ajustar para ver la deuda al día. ' : '') +
+    (t.comprado || t.pagado
+      ? `En esta quincena la deuda ${cambio > 0 ? 'subió' : cambio < 0 ? 'bajó' : 'quedó igual'}${cambio ? ` ${pesos.format(Math.abs(cambio))}` : ''}. Los abonos no cuentan como gasto: cada compra ya se contó el día que la hiciste.`
+      : 'Sin compras ni abonos con la tarjeta en esta quincena.');
+
+  // 3. Gastos con débito y efectivo.
+  $('dbTotal').textContent = pesos.format(res.debito.total + res.efectivo.total);
+  const db = [];
+  if (res.debito.movs.length) db.push(rubroPlegable('Débito y transferencias', 'var(--gasto)', res.debito.total, 0,
+    veces(res.debito.movs.length, 'pago', 'pagos'), listaMovs(res.debito.movs, { conRubro: true })));
+  if (res.efectivo.movs.length) db.push(rubroPlegable('Efectivo', 'var(--c5)', res.efectivo.total, 0,
+    veces(res.efectivo.movs.length, 'pago', 'pagos'), listaMovs(res.efectivo.movs, { conRubro: true })));
+  $('dbFilas').replaceChildren(...(db.length ? db : [filaQuieta('Sin compras con débito ni efectivo', 'en esta quincena', 'var(--gasto)')]));
+}
+
+function filaQuieta(nombre, detalle, color) {
+  const d = el('div', 'rubro quieto');
+  const punto = el('i', 'punto');
+  punto.style.background = color;
+  const nom = el('span', 'nom', nombre);
+  nom.append(el('small', '', detalle));
+  d.append(punto, nom);
   return d;
 }
 
@@ -442,8 +620,8 @@ async function pintarQuincena() {
   const r = await llamar('movimientos', { desde: desde.getTime(), hasta: hasta.getTime() });
   if (pedida !== quincena) return;
   const fijos = (r.fijos || []).map((f) => ({ ...f, q: quincenasDe(f) }));
-  const pasajes = pasajesQuincena(r.transporte || {});
-  const res = Q.resumen({ lista: r.lista, fijos, pasajes, q: pedida.q });
+  const t = r.transporte || {};
+  const res = Q.resumen({ lista: r.lista, fijos, pasajes: pasajesQuincena(t), q: pedida.q, reglas: r.rubros || [] });
   const nombreMes = desde.toLocaleDateString('es-CO', { month: 'long' });
   $('qNombre').textContent = `Quincena del ${pedida.q} · ${nombreMes}`;
   $('qFechas').textContent = `Del ${fechaCorta(desde)} al ${fechaCorta(new Date(hasta.getTime() - 864e5))}`;
@@ -453,14 +631,18 @@ async function pintarQuincena() {
   $('qLlego').textContent = pesos.format(res.llego);
   $('qGastado').textContent = pesos.format(res.gastado);
   $('qFalta').textContent = pesos.format(res.faltaFijos + res.pasajes);
+  const partesGasto = [];
+  if (res.debito.total + res.efectivo.total) partesGasto.push(`${pesos.format(res.debito.total + res.efectivo.total)} con débito y efectivo`);
+  if (res.tarjeta.comprado) partesGasto.push(`${pesos.format(res.tarjeta.comprado)} con la tarjeta`);
   $('qNota').textContent = res.llego
-    ? `${pesos.format(res.llego)} que llegó − ${pesos.format(res.gastado)} gastado − ${pesos.format(res.faltaFijos)} de fijos sin pagar − ${pesos.format(res.pasajes)} de pasajes (estimado).`
+    ? `${pesos.format(res.llego)} que llegó − ${pesos.format(res.gastado)} gastado${partesGasto.length > 1 ? ` (${partesGasto.join(' y ')})` : ''} − ${pesos.format(res.faltaFijos)} de fijos sin pagar − ${pesos.format(res.pasajes)} de pasajes por recargar.${res.tarjeta.pagado ? ' Los abonos a la tarjeta no se restan.' : ''}`
     : 'Todavía no hay ingresos en esta quincena. Cuando te llegue la plata, se resta de ahí.';
+  pintarBloques(res, r);
 
-  // Barra: cada rubro, los pasajes estimados y lo que queda libre, sobre lo que llegó.
+  // Barra: cada rubro, los pasajes por recargar y lo que queda libre, sobre lo que llegó.
   const usado = res.gastado + res.pasajes;
   const base = Math.max(res.llego, usado);
-  const partes = res.rubros.map((g, i) => ({ ...g, color: `var(--c${g.nombre === 'Otros' ? 6 : Math.min(i + 1, 5)})` }));
+  const partes = res.rubros.map((g) => ({ ...g, color: colorRubro(g.nombre) }));
   if (!res.llego && !res.gastado) {
     $('qBase').textContent = '';
     $('qBarra').replaceChildren();
@@ -469,10 +651,10 @@ async function pintarQuincena() {
   } else {
     $('qBarra').hidden = false;
     $('qBase').textContent = res.llego
-      ? `De ${pesos.format(res.llego)} que te llegó${usado > res.llego ? ' (gastaste más de lo que llegó)' : ''}. Toca un rubro para ver el detalle.`
+      ? `De ${pesos.format(res.llego)} que te llegó${usado > res.llego ? ' (gastaste más de lo que llegó)' : ''}. Incluye lo comprado con la tarjeta. Toca un rubro para ver el detalle.`
       : 'Sin ingresos en esta quincena: se compara con lo gastado. Toca un rubro para ver el detalle.';
     const tramos = [...partes.map((p) => [p.nombre, p.total, p.color, ''])];
-    if (res.pasajes) tramos.push(['Pasajes (estimado)', res.pasajes, 'var(--c6)', 'estimado']);
+    if (res.pasajes) tramos.push(['Pasajes por recargar (estimado)', res.pasajes, 'var(--c6)', 'estimado']);
     if (res.llego > usado) tramos.push(['Libre', res.llego - usado, 'var(--gris-suave)', 'libre']);
     $('qBarra').setAttribute('aria-label', tramos.map(([n, v]) => `${n}: ${pesos.format(v)}`).join(', '));
     $('qBarra').replaceChildren(...tramos.map(([n, v, color, clase]) => {
@@ -483,15 +665,20 @@ async function pintarQuincena() {
       return i;
     }));
     const filas = partes.map((p) => {
-      const lista = el('ul', 'porCuenta movsRubro');
-      lista.append(...p.movs.map(filaMov));
-      return rubroPlegable(p.nombre, p.color, p.total, base, `${p.movs.length} ${p.movs.length === 1 ? 'pago' : 'pagos'}`, lista);
+      const conTarjeta = p.movs.filter((m) => m.esCredito).length;
+      const extra = veces(p.movs.length, 'pago', 'pagos') + (conTarjeta ? ` · ${conTarjeta} con tarjeta` : '');
+      return rubroPlegable(p.nombre, p.color, p.total, base, extra, listaMovs(p.movs, { tarjeta: true }));
     });
-    if (res.pasajes) {
-      const t = r.transporte || {};
-      filas.push(rubroPlegable('Pasajes', 'var(--c6)', res.pasajes, base, 'estimado',
-        el('p', 'nota', `Calculado con tu tarifa: ida y vuelta, ${t.dias || 0} días por semana, dos semanas. No sale de un aviso del banco.`)));
-      filas[filas.length - 1].classList.add('estimado');
+    if (res.pasajesEstimado) {
+      const nota = res.recargado
+        ? `Estimado con tu tarifa: ${pesos.format(res.pasajesEstimado)}. Ya recargaste ${pesos.format(res.recargado)} (está en Transporte)${res.pasajes ? `; faltan ${pesos.format(res.pasajes)}.` : ', así que no se resta nada más.'}`
+        : `Calculado con tu tarifa: ida y vuelta, ${t.dias || 0} días por semana, dos semanas. Cuando recargues la cívica, la recarga se descuenta de aquí.`;
+      if (res.pasajes) {
+        filas.push(rubroPlegable('Pasajes por recargar', 'var(--c6)', res.pasajes, base, 'estimado', el('p', 'nota', nota)));
+        filas[filas.length - 1].classList.add('estimado');
+      } else {
+        filas.push(filaQuieta('Pasajes cubiertos', nota, 'var(--c3)'));
+      }
     }
     if (res.llego > usado) {
       const libre = el('div', 'rubro libre');
@@ -511,10 +698,17 @@ async function pintarQuincena() {
     li.append(texto, el('span', `etiqueta ${clase}`, estado));
     return li;
   };
-  const filasFijos = res.fijos.map((f) => f.listo
-    ? fila(f.nombre, `Planeado ${pesos.format(f.monto)} · pagaste ${pesos.format(f.pagado)}`, '✓ Pagado', 'pagado')
-    : fila(f.nombre, `Planeado ${pesos.format(f.monto)}`, 'Falta', 'revisar'));
-  if (res.pasajes) filasFijos.push(fila('Pasajes (estimado)', `${pesos.format(res.pasajes)} para la quincena`, 'Estimado', ''));
+  const ESTADOS = {
+    pagado: (f) => fila(f.nombre, `Planeado ${pesos.format(f.monto)} · pagaste ${pesos.format(f.pagado)}`, '✓ Pagado', 'pagado'),
+    distinto: (f) => fila(f.nombre, `Planeado ${pesos.format(f.monto)} · más de 10 % de diferencia`, `Pagado distinto: ${pesos.format(f.pagado)}`, 'revisar'),
+    falta: (f) => fila(f.nombre, `Planeado ${pesos.format(f.monto)}`, 'Falta', 'falta')
+  };
+  const filasFijos = res.fijos.map((f) => ESTADOS[f.estado](f));
+  if (res.pasajesEstimado) {
+    filasFijos.push(res.pasajes
+      ? fila('Pasajes', `${pesos.format(res.pasajesEstimado)} estimado${res.recargado ? ` · recargaste ${pesos.format(res.recargado)}` : ''}`, `Falta ${pesos.format(res.pasajes)}`, 'falta')
+      : fila('Pasajes', `${pesos.format(res.pasajesEstimado)} estimado · recargaste ${pesos.format(res.recargado)}`, '✓ Cubiertos', 'pagado'));
+  }
   $('qFijos').replaceChildren(...(filasFijos.length ? filasFijos
     : [el('li', 'nota', `No tienes gastos fijos con la quincena del ${pedida.q}. Agrégalos en Movimientos → Gastos fijos.`)]));
 }
@@ -539,6 +733,11 @@ async function cargar() {
   $('totTarjeta').textContent = pesos.format(suma('pago_tarjeta'));
   $('tengo').textContent = datos.tengo == null ? '—' : `${datos.tengo < 0 ? '−' : ''}${pesos.format(Math.abs(datos.tengo))}`;
   $('debo').textContent = datos.debo == null ? '—' : pesos.format(datos.debo);
+  $('siPagas').hidden = datos.tengo == null || !datos.debo;
+  if (datos.tengo != null && datos.debo) {
+    const queda = datos.tengo - datos.debo;
+    $('siPagas').textContent = `Si pagaras toda la tarjeta hoy te quedarían ${conMenos(queda)}.`;
+  }
   const saldos = datos.saldos || {};
   $('porCuenta').replaceChildren(...Object.entries(CUENTAS).filter(([c]) => saldos[c] != null).map(([c, n]) => {
     const li = el('li');
@@ -549,6 +748,8 @@ async function cargar() {
   pintarPendientes();
   pintarFijos();
   pintarSugeridos();
+  pintarRubrosNuevos();
+  pintarMisRubros();
   pintarTransporte();
   pintarGraficas().catch(() => {});
   pintarQuincena().catch(() => {});
@@ -606,6 +807,16 @@ function editar(m) {
   $('edPendienteFila').hidden = !pend.length;
   $('edPendiente').replaceChildren(new Option('Ninguno', ''), ...pend.map((p) => new Option(`${p.nombre} · ${pesos.format(p.monto)}`, p.id)));
   $('edCredito').checked = !!m.esCredito;
+  const comercio = (m.comercio || '').trim();
+  $('edRubroFila').hidden = m.tipo !== 'compra' || !comercio;
+  const aprendido = Q.rubroDe(m, [], reglas());
+  rubroEditor = aprendido.origen === 'aprendido' ? aprendido.rubro : '';
+  $('edRubro').replaceChildren(
+    new Option(`Automático (${rubroDeMov(m)})`, ''),
+    ...rubrosElegibles().map((r) => new Option(ETIQUETA_RUBRO[r] || r, r)),
+    new Option('Otro rubro…', '__otro')
+  );
+  $('edRubro').value = rubroEditor;
   $('edDupFila').hidden = !m.duplicado_de;
   $('editor').showModal();
 }
@@ -794,6 +1005,29 @@ async function iniciar() {
     cargar();
   };
 
+  $('edRubro').onchange = () => {
+    if ($('edRubro').value !== '__otro') return;
+    $('edRubro').value = rubroEditor;
+    abrirRubro($('edComercio').value.trim(), rubroEditor);
+  };
+  $('abrirRubroNuevo').onclick = () => abrirRubro('', '');
+  $('ruNuevo').oninput = () => { if ($('ruNuevo').value.trim() && rubroAbierto.elegido) { rubroAbierto.elegido = ''; pintarOpcionesRubro(); } };
+  $('ruCancelar').onclick = () => $('rubro').close();
+  $('rubro').onclick = (ev) => { if (ev.target === $('rubro')) $('rubro').close(); };
+  $('ruGuardar').onclick = async () => {
+    const comercio = rubroAbierto.comercio || $('ruComercio').value.trim();
+    const rubro = $('ruNuevo').value.trim() || rubroAbierto.elegido;
+    if (!Q.clave(comercio)) return mensaje('Escribe el comercio');
+    if (!rubro) return mensaje('Elige o escribe un rubro');
+    $('rubro').close();
+    await guardarRubro(comercio, rubro);
+  };
+  $('ruBorrar').onclick = async () => {
+    if (!confirm(`¿Olvidar el rubro de «${rubroAbierto.comercio}»? Volveré a preguntarte.`)) return;
+    $('rubro').close();
+    await guardarRubro(rubroAbierto.comercio, '');
+  };
+
   $('grAntes').onclick = $('mesAntes').onclick;
   $('qAntes').onclick = () => moverQuincena(-1);
   $('qDespues').onclick = () => moverQuincena(1);
@@ -872,6 +1106,9 @@ async function iniciar() {
       // Solo se guarda si la cambiaste; si no, se sigue deduciendo del aviso.
       ...($('edCredito').checked !== !!editando.esCredito && { credito: $('edCredito').checked })
     });
+    const rubro = $('edRubro').value;
+    const comercio = $('edComercio').value.trim();
+    if (!$('edRubroFila').hidden && comercio && rubro !== rubroEditor && rubro !== '__otro') await guardarRubro(comercio, rubro);
     $('editor').close();
     cargar();
   };

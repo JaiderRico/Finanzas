@@ -290,6 +290,7 @@ class FinanzasPlugin : Plugin() {
                 }
             })
             put("transporte", base.transporte())
+            put("rubros", base.rubros())
             put("saldos", JSObject().also { o -> cuentas.saldos.forEach { (c, v) -> o.put(c, v) } })
         })
     }
@@ -338,6 +339,16 @@ class FinanzasPlugin : Plugin() {
     fun guardarFijos(call: PluginCall) {
         val lista = call.getArray("lista") ?: return call.reject("Falta la lista")
         base.guardarAjuste("fijos", lista.toString())
+        Nube.pronto(context)
+        call.resolve()
+    }
+
+    /** Aprende (o cambia) en qué rubro va todo lo que compres en un comercio. Rubro vacío = olvidarlo. */
+    @PluginMethod
+    fun guardarRubro(call: PluginCall) {
+        val comercio = call.getString("comercio")?.trim().orEmpty()
+        if (Rubros.clave(comercio).isEmpty()) return call.reject("Falta el comercio")
+        base.guardarRubro(comercio, call.getString("rubro")?.trim().orEmpty())
         Nube.pronto(context)
         call.resolve()
     }

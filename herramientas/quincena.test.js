@@ -29,9 +29,13 @@ test('rubro de cada compra', () => {
   assert.strictEqual(Q.rubroDe({ comercio: 'Tienda X', nota: 'Factura: Aseo · Jabón (3000)' }, fijos).rubro, 'Aseo');
   assert.strictEqual(Q.rubroDe({ comercio: 'Tienda X', nota: 'Factura: comida · Pan (3000)' }, fijos).rubro, 'Comida');
   assert.strictEqual(Q.rubroDe({ comercio: 'Panadería La Prueba' }, fijos).rubro, 'Comida');
-  assert.strictEqual(Q.rubroDe({ comercio: 'TIENDAS D1' }, fijos).rubro, 'Comida');
+  assert.strictEqual(Q.rubroDe({ comercio: 'TIENDAS D1' }, fijos).rubro, 'Supermercado');
+  assert.strictEqual(Q.rubroDe({ comercio: 'Almacenes Exito Centro' }, fijos).rubro, 'Supermercado');
+  assert.strictEqual(Q.rubroDe({ comercio: 'Para llevar' }, fijos).rubro, 'Otros');
+  assert.strictEqual(Q.rubroDe({ comercio: 'Domicilio Rappi' }, fijos).rubro, 'Comida');
   assert.strictEqual(Q.rubroDe({ comercio: 'Recarga Cívica' }, fijos).rubro, 'Transporte');
   assert.strictEqual(Q.rubroDe({ comercio: 'Librería' }, fijos).rubro, 'Otros');
+  assert.strictEqual(Q.rubroDe({ comercio: 'Librería' }, fijos).origen, '');
 });
 
 test('resumen de la quincena', () => {
@@ -49,7 +53,86 @@ test('resumen de la quincena', () => {
   assert.strictEqual(r.llego, 500000);
   assert.strictEqual(r.gastado, 60000);
   assert.deepStrictEqual(r.fijos.map((f) => f.listo), [true, false]);
+  assert.deepStrictEqual(r.fijos.map((f) => f.estado), ['pagado', 'falta']);
   assert.strictEqual(r.faltaFijos, 70000);
   assert.strictEqual(r.libre, 500000 - 60000 - 70000 - 30000);
   assert.deepStrictEqual(r.rubros.map((g) => g.nombre), ['Gastos fijos', 'Comida']);
+});
+
+test('rubros aprendidos', () => {
+  let reglas = Q.ponerRegla([], 'Comercial Inventada 7', 'supermercado');
+  assert.deepStrictEqual(reglas, [{ comercio: 'Comercial Inventada 7', rubro: 'Supermercado' }]);
+  // El mismo comercio escrito distinto no se repite: se cambia.
+  reglas = Q.ponerRegla(reglas, 'COMERCIAL  INVENTADA 7', 'Hogar');
+  assert.deepStrictEqual(reglas, [{ comercio: 'COMERCIAL  INVENTADA 7', rubro: 'Hogar' }]);
+  reglas = Q.ponerRegla(reglas, 'Tienda Demo', 'mascotas');
+  assert.strictEqual(reglas[1].rubro, 'Mascotas');
+  const r = Q.rubroDe({ comercio: 'COMERCIAL INVENTADA 7 S.A.S.' }, [], reglas);
+  assert.deepStrictEqual([r.rubro, r.origen], ['Hogar', 'aprendido']);
+  // No encaja a medias dentro de otra palabra.
+  assert.strictEqual(Q.rubroDe({ comercio: 'Comercial Inventada 77' }, [], reglas).origen, '');
+  // Lo aprendido manda sobre la palabra y sobre la factura, pero no sobre un gasto fijo.
+  const r2 = Q.ponerRegla([], 'Exito Demo', 'Ocio');
+  assert.strictEqual(Q.rubroDe({ comercio: 'Exito Demo', nota: 'Factura: comida · Pan (1000)' }, [], r2).rubro, 'Ocio');
+  assert.strictEqual(Q.rubroDe({ comercio: 'Exito Demo' }, [{ nombre: 'Exito Demo', monto: 1, q: [15] }], r2).rubro, 'Gastos fijos');
+  // Rubro vacío borra la regla.
+  assert.deepStrictEqual(Q.ponerRegla(reglas, 'tienda demo', ''), [reglas[0]]);
+});
+
+test('comercios sin rubro para preguntar', () => {
+  const lista = [
+    { tipo: 'compra', monto: 30000, comercio: 'Tienda Rara' },
+    { tipo: 'compra', monto: 50000, comercio: 'TIENDA RARA' },
+    { tipo: 'compra', monto: 90000, comercio: 'Otra Tienda Demo' },
+    { tipo: 'compra', monto: 10000, comercio: 'Tiendas D1' },
+    { tipo: 'compra', monto: 10000, comercio: '' },
+    { tipo: 'compra', monto: 10000, comercio: 'Sin contar', prueba: 1 },
+    { tipo: 'ingreso', monto: 10000, comercio: 'Empresa Demo' }
+  ];
+  const r = Q.sinRubro(lista, [], [{ comercio: 'otra tienda demo', rubro: 'Ocio' }]);
+  assert.deepStrictEqual(r, [{ comercio: 'Tienda Rara', veces: 2, total: 80000 }]);
+});
+
+test('fijo pagado con ±10 %', () => {
+  assert.strictEqual(Q.estadoFijo(100000, 0), 'falta');
+  assert.strictEqual(Q.estadoFijo(100000, 110000), 'pagado');
+  assert.strictEqual(Q.estadoFijo(100000, 90000), 'pagado');
+  assert.strictEqual(Q.estadoFijo(100000, 89000), 'distinto');
+  assert.strictEqual(Q.estadoFijo(100000, 150000), 'distinto');
+  const r = Q.resumen({ lista: [{ tipo: 'compra', monto: 30000, comercio: 'Gimnasio Demo' }],
+    fijos: [{ nombre: 'Gimnasio Demo', monto: 70000, q: [15] }], q: 15 });
+  assert.deepStrictEqual([r.fijos[0].estado, r.faltaFijos], ['distinto', 0]);
+});
+
+test('tarjeta, débito y efectivo separados', () => {
+  const lista = [
+    { tipo: 'ingreso', monto: 800000, fecha: 1 },
+    { tipo: 'compra', monto: 60000, comercio: 'Tiendas D1', esCredito: true, fecha: 2 },
+    { tipo: 'compra', monto: 25000, comercio: 'Restaurante Demo', esCredito: false, paquete: 'com.nu.production', fecha: 3 },
+    { tipo: 'compra', monto: 8000, comercio: 'Arepas', esCredito: false, paquete: 'manual', fecha: 4 },
+    { tipo: 'pago_tarjeta', monto: 300000, fecha: 5 },
+    { tipo: 'pago_tarjeta', monto: 300000, fecha: 5, duplicado_de: 5 }
+  ];
+  const r = Q.resumen({ lista, fijos: [], pasajes: 0, q: 30 });
+  // El pago a la tarjeta no es gasto: lo gastado son solo las compras.
+  assert.strictEqual(r.gastado, 93000);
+  assert.strictEqual(r.libre, 800000 - 93000);
+  assert.deepStrictEqual([r.tarjeta.comprado, r.tarjeta.pagado, r.tarjeta.pagos.length], [60000, 300000, 1]);
+  assert.strictEqual(r.tarjeta.compras[0].rubro, 'Supermercado');
+  assert.deepStrictEqual([r.debito.total, r.efectivo.total], [25000, 8000]);
+  assert.strictEqual(r.debito.total + r.efectivo.total + r.tarjeta.comprado, r.gastado);
+});
+
+test('la recarga de la cívica paga los pasajes estimados', () => {
+  const recarga = (monto) => ({ tipo: 'compra', monto, comercio: 'Recarga Civica Metro Demo' });
+  const base = { tipo: 'ingreso', monto: 500000 };
+  let r = Q.resumen({ lista: [base, recarga(20000)], fijos: [], pasajes: 50000, q: 15 });
+  assert.deepStrictEqual([r.recargado, r.pasajes, r.pasajesEstimado], [20000, 30000, 50000]);
+  assert.strictEqual(r.libre, 500000 - 20000 - 30000);
+  // Si recargaste más de lo estimado, cuenta lo real.
+  r = Q.resumen({ lista: [base, recarga(70000)], fijos: [], pasajes: 50000, q: 15 });
+  assert.deepStrictEqual([r.pasajes, r.libre], [0, 500000 - 70000]);
+  // Un Uber es transporte, pero no paga los pasajes del metro.
+  r = Q.resumen({ lista: [base, { tipo: 'compra', monto: 15000, comercio: 'Uber Demo' }], fijos: [], pasajes: 50000, q: 15 });
+  assert.deepStrictEqual([r.recargado, r.pasajes], [0, 50000]);
 });

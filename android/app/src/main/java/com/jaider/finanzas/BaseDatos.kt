@@ -224,6 +224,22 @@ class BaseDatos private constructor(context: Context) : SQLiteOpenHelper(context
         guardarAjuste("fijos_ignorados", ((ajuste("fijos_ignorados") ?: "") + "\n" + clave).trim())
     }
 
+    /** Comercio → rubro que enseñaste («rubros» en ajustes): [{comercio, rubro}]. */
+    fun rubros(): JSONArray = try { JSONArray(ajuste("rubros") ?: "[]") } catch (e: Exception) { JSONArray() }
+
+    /** Pone, cambia o (con rubro vacío) quita la regla de un comercio. Devuelve el nombre del rubro guardado. */
+    fun guardarRubro(comercio: String, rubro: String): String {
+        val actual = rubros()
+        val lista = (0 until actual.length()).mapNotNull { i ->
+            actual.optJSONObject(i)?.let { Rubros.Regla(it.optString("comercio"), it.optString("rubro")) }
+        }.filter { it.comercio.isNotBlank() && it.rubro.isNotBlank() }
+        val nueva = Rubros.poner(lista, comercio, rubro)
+        val json = JSONArray()
+        nueva.forEach { json.put(JSONObject().put("comercio", it.comercio).put("rubro", it.rubro)) }
+        guardarAjuste("rubros", json.toString())
+        return Rubros.nombre(rubro)
+    }
+
     /** Cuánto cuesta ir y volver en metro, y a cuál cívica le toca ahora. */
     fun transporte(): JSONObject = JSONObject(ajuste("transporte") ?: "{}")
 
@@ -256,7 +272,7 @@ class BaseDatos private constructor(context: Context) : SQLiteOpenHelper(context
         readableDatabase.rawQuery("SELECT clave, valor FROM ajustes WHERE clave NOT LIKE 'nube_%' AND clave<>'pausa_hasta'", null).use {
             while (it.moveToNext()) ajustes.put(it.getString(0), it.getString(1))
         }
-        if (movimientos.length() == 0 && !ajustes.has("pendientes") && !ajustes.has("fijos") && !ajustes.has("transporte") && !ajustes.keys().asSequence().any { it.startsWith("saldo") || it.startsWith("deuda") }) return null
+        if (movimientos.length() == 0 && !ajustes.has("pendientes") && !ajustes.has("fijos") && !ajustes.has("transporte") && !ajustes.has("rubros") && !ajustes.keys().asSequence().any { it.startsWith("saldo") || it.startsWith("deuda") }) return null
         return JSONObject().put("formato", 1).put("movimientos", movimientos).put("ajustes", ajustes)
     }
 

@@ -161,6 +161,12 @@ object Nube {
                 base.guardarAjuste("transporte", o.toString())
                 "Pasajes guardados: estudiantil ${o.getLong("estudiantil")}, personal ${o.getLong("personal")}, ${o.getInt("dias")} días, usa la ${o.getString("usa")}"
             }
+            "rubro" -> {
+                val comercio = cmd.optString("comercio").trim()
+                val rubro = cmd.optString("rubro").trim()
+                require(Rubros.clave(comercio).isNotEmpty() && rubro.isNotEmpty()) { "Falta el comercio o el rubro" }
+                "Rubro aprendido: $comercio → ${base.guardarRubro(comercio, rubro)}"
+            }
             "pendiente_pagado" -> {
                 val quitado = base.quitarPendientePorNombre(cmd.optString("nombre"))
                     ?: throw IllegalArgumentException("No encontré ese pendiente")
@@ -209,6 +215,7 @@ object Nube {
             .put("pendientes", base.pendientes())
             .put("fijos", base.fijos())
             .put("transporte", base.transporte())
+            .put("rubros", base.rubros())
             .put("claudeLog", registro)
     }
 

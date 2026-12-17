@@ -7,7 +7,7 @@
   --gris:#8b8796; --gris-suave:#eeedf2;
   --ambar:#e59a00; --ambar-texto:#7a4f00; --ambar-suave:#fff2d6;
   --sombra:0 1px 3px rgba(30,20,70,.07), 0 4px 14px rgba(30,20,70,.05);
-  --c1:#5b3fd1; --c2:#d9534f; --c3:#2f6fed; --c4:#14855a; --c5:#c98200; --c6:#8b8796;
+  --c1:#5b3fd1; --c2:#d9534f; --c3:#2f6fed; --c4:#14855a; --c5:#c98200; --c6:#8b8796; --c7:#0f8a8a; --c8:#c2407e;
 }
 @media (prefers-color-scheme: dark) {
   :root {
@@ -19,7 +19,7 @@
     --gris:#8f8a9c; --gris-suave:#2a2832;
     --ambar:#ffbf3d; --ambar-texto:#ffd27a; --ambar-suave:#382b10;
     --sombra:none;
-    --c1:#a792ff; --c2:#ff7d77; --c3:#6f9bff; --c4:#54c99a; --c5:#ffbf3d; --c6:#8f8a9c;
+    --c1:#a792ff; --c2:#ff7d77; --c3:#6f9bff; --c4:#54c99a; --c5:#ffbf3d; --c6:#8f8a9c; --c7:#4fd1d1; --c8:#f27ab3;
   }
 }
 * { box-sizing:border-box; }
@@ -193,3 +193,49 @@ details.rubro[open] > summary { margin:0; }
 .etiqueta.pagado { background:var(--ingreso-suave); color:var(--ingreso); font-weight:700; }
 .rubro.estimado .punto { background:repeating-linear-gradient(135deg, var(--c6) 0 3px, var(--gris-suave) 3px 5px) !important; }
 .rubro.libre .punto { border:1px solid var(--suave); }
+/* 1.16: plata separada (cuentas, tarjeta, débito) y rubros aprendidos */
+.lado { border-radius:14px; padding:10px 12px; }
+.lado.liquidez { background:var(--ingreso-suave); color:var(--ingreso); }
+.lado.credito { background:var(--pago-suave); color:var(--pago-texto); }
+.lado .rotulo { color:inherit; font-weight:600; }
+.lado b { font-variant-numeric:tabular-nums; }
+#siPagas { margin:-4px 0 12px; }
+.bloque { position:relative; overflow:hidden; padding-left:20px; --tono:var(--acento); --tono-suave:var(--acento-suave); }
+.bloque::before { content:""; position:absolute; left:0; top:0; bottom:0; width:5px; background:var(--tono); }
+.bl-liquidez { --tono:var(--ingreso); --tono-suave:var(--ingreso-suave); }
+.bl-credito { --tono:var(--pago); --tono-suave:var(--pago-suave); }
+.bl-debito { --tono:var(--gasto); --tono-suave:var(--gasto-suave); }
+.cabeza { display:flex; align-items:center; gap:12px; margin-bottom:10px; }
+.cabeza h2 { margin:0; }
+.cabeza small { display:block; }
+.insignia { width:42px; height:42px; border-radius:14px; display:grid; place-items:center; flex:none; background:var(--tono-suave, var(--acento-suave)); color:var(--tono, var(--acento)); }
+.bloque .rotulo { font-weight:600; }
+.cifra { font-size:30px; line-height:1.15; font-weight:700; font-variant-numeric:tabular-nums; margin:2px 0 10px; color:var(--tono); }
+.bl-credito .cifra { color:var(--pago-texto); }
+.bl-debito .cifra { color:var(--gasto-texto); }
+.cifra.menos { color:var(--gasto-texto); }
+.bloque .porCuenta b { font-variant-numeric:tabular-nums; }
+.bloque .rubros { margin-bottom:10px; }
+.bloque > .nota:last-child { margin:0; }
+.rubro.quieto { display:flex; align-items:center; gap:8px; min-height:52px; }
+.rubro.quieto .nom { color:var(--suave); font-weight:600; }
+.etiqueta.credito { background:var(--pago-suave); color:var(--pago-texto); font-weight:600; }
+.etiqueta.falta { background:var(--gasto-suave); color:var(--gasto-texto); font-weight:700; }
+.movsRubro .etiqueta { margin:3px 6px 0 0; }
+.fijosQ .etiqueta { flex:none; white-space:nowrap; }
+.rubroPregunta { --tono:var(--acento); --tono-suave:var(--acento-suave); }
+.rubroPregunta h2 { font-size:18px; }
+.rubroPregunta .botones { margin-top:10px; }
+.chips-rubro { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; margin-bottom:12px; }
+.chip-rubro { display:flex; align-items:center; gap:10px; justify-content:flex-start; text-align:left; min-height:48px; padding:8px 12px;
+  background:var(--campo); color:var(--texto); border:1px solid var(--linea); font-weight:600; font-size:15px; }
+.chip-rubro::before { content:""; width:12px; height:12px; border-radius:4px; flex:none; background:var(--color, var(--c6)); }
+.chip-rubro.otro { color:var(--acento); }
+.chip-rubro.otro::before { content:"+"; width:auto; height:auto; background:none; font-size:18px; line-height:1; }
+.chip-rubro[aria-checked="true"] { border:2px solid var(--acento); background:var(--acento-suave); }
+.reglas li { padding:8px 0; }
+.regla { flex:1; min-width:0; display:flex; flex-direction:column; align-items:flex-start; gap:4px; }
+.regla .nom { font-weight:600; }
+.pill-rubro { display:inline-flex; align-items:center; gap:6px; border-radius:99px; padding:1px 10px 1px 8px; font-size:12px; font-weight:600; background:var(--gris-suave); color:var(--texto); }
+.pill-rubro::before { content:""; width:8px; height:8px; border-radius:3px; background:var(--color); }
+.leyenda b { white-space:nowrap; }

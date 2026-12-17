@@ -22,6 +22,9 @@
     <symbol id="i-izq" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></symbol>
     <symbol id="i-der" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></symbol>
     <symbol id="i-descarga" viewBox="0 0 24 24"><path d="M12 4v11M7 11l5 5 5-5M5 20h14"/></symbol>
+    <symbol id="i-banco" viewBox="0 0 24 24"><path d="M3 10l9-6 9 6M5 10v8M10 10v8M14 10v8M19 10v8M3 20h18"/></symbol>
+    <symbol id="i-billete" viewBox="0 0 24 24"><rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/><path d="M6 9v.01M18 15v.01"/></symbol>
+    <symbol id="i-etiqueta" viewBox="0 0 24 24"><path d="M3 12V4h8l10 10-8 8L3 12z"/><path d="M7.5 7.5h.01"/></symbol>
     <symbol id="i-alerta" viewBox="0 0 24 24"><path d="M12 4l9 16H3L12 4z"/><path d="M12 10v4M12 17h.01"/></symbol>
   </svg>
 
@@ -50,13 +53,15 @@
 
       <div id="tarjetasNuevas"></div>
       <div id="fijosSugeridos"></div>
+      <div id="rubrosNuevos"></div>
 
       <div class="tarjeta cuentas">
         <div class="par">
-          <div><small class="rotulo">Tengo</small><b id="tengo">—</b></div>
-          <div><small class="rotulo">Debo en la tarjeta</small><b id="debo">—</b></div>
+          <div class="lado liquidez"><small class="rotulo">Plata en cuentas</small><b id="tengo">—</b></div>
+          <div class="lado credito"><small class="rotulo">Debes en la tarjeta</small><b id="debo">—</b></div>
         </div>
         <ul id="porCuenta" class="porCuenta"></ul>
+        <p id="siPagas" class="nota" hidden></p>
         <div class="botones">
           <button type="button" id="abrirSaldo" class="sec">Ajustar</button>
           <button type="button" id="abrirNuevo">Anotar</button>
@@ -118,6 +123,29 @@
         </div>
         <p id="qNota" class="nota cuenta-libre"></p>
       </div>
+      <h2 class="encabezado">Tu plata, separada</h2>
+      <div class="tarjeta bloque bl-liquidez">
+        <div class="cabeza"><span class="insignia"><svg class="icono"><use href="#i-banco"/></svg></span>
+          <span><h2>Plata en cuentas</h2><small>Liquidez: lo que tienes hoy para gastar</small></span></div>
+        <div id="lqTotal" class="cifra"></div>
+        <ul id="lqCuentas" class="porCuenta"></ul>
+        <p id="lqNota" class="nota"></p>
+      </div>
+      <div class="tarjeta bloque bl-credito">
+        <div class="cabeza"><span class="insignia"><svg class="icono"><use href="#i-pago_tarjeta"/></svg></span>
+          <span><h2>Tarjeta de crédito</h2><small>Lo que debes y lo que pasó en la quincena</small></span></div>
+        <small class="rotulo">Debes hoy</small>
+        <div id="tcDebo" class="cifra"></div>
+        <div id="tcFilas" class="rubros"></div>
+        <p id="tcNota" class="nota"></p>
+      </div>
+      <div class="tarjeta bloque bl-debito">
+        <div class="cabeza"><span class="insignia"><svg class="icono"><use href="#i-billete"/></svg></span>
+          <span><h2>Gastos con débito y efectivo</h2><small>Lo que salió de tus cuentas en compras</small></span></div>
+        <div id="dbTotal" class="cifra"></div>
+        <div id="dbFilas" class="rubros"></div>
+      </div>
+
       <div class="tarjeta">
         <h2>En qué se fue la quincena</h2>
         <p id="qBase" class="nota"></p>
@@ -223,6 +251,13 @@
         </div>
       </div>
 
+      <div class="tarjeta" id="tarjetaRubros">
+        <h2>Rubros que aprendí</h2>
+        <p>Todo lo que compres en estos comercios va a ese rubro, también lo de antes. Toca uno para cambiarlo.</p>
+        <ul id="misRubros" class="porCuenta reglas"></ul>
+        <div class="botones"><button type="button" id="abrirRubroNuevo" class="sec">Enseñar un comercio</button></div>
+      </div>
+
       <div class="tarjeta">
         <h2>Mis tarjetas y cuentas</h2>
         <p>Los últimos 4 números que la app ya aprendió.</p>
@@ -283,6 +318,7 @@
       <label>Valor<input id="edMonto" type="number" inputmode="numeric" min="0" step="1"></label>
       <label>Comercio<input id="edComercio"></label>
       <label>Nota<input id="edNota"></label>
+      <label id="edRubroFila">Todo lo de este comercio va en<select id="edRubro"></select></label>
       <label id="edPendienteFila">Es el pago de un gasto pendiente<select id="edPendiente"></select></label>
       <label id="edCreditoFila" class="fila"><input id="edCredito" type="checkbox"> Pagado con tarjeta de crédito</label>
       <label id="edDupFila" class="fila"><input id="edNoDup" type="checkbox"> Es un pago aparte, no repetido</label>
@@ -316,7 +352,7 @@
       <label>Nequi<input id="sa-nequi" type="number" inputmode="numeric" min="0" step="1"></label>
       <label>Bancolombia<input id="sa-bancolombia" type="number" inputmode="numeric" min="0" step="1"></label>
       <label>Efectivo<input id="sa-efectivo" type="number" inputmode="numeric" min="0" step="1"></label>
-      <label>Debo en la tarjeta<input id="sa-debo" type="number" inputmode="numeric" min="0" step="1"></label>
+      <label>Debo en la tarjeta de crédito<input id="sa-debo" type="number" inputmode="numeric" min="0" step="1"></label>
       <div class="botones">
         <button type="button" id="saCancelar" class="sec">Cancelar</button>
         <button type="button" id="saGuardar">Guardar</button>
@@ -377,6 +413,22 @@
         <button type="button" id="fiBorrar" class="peligro">Borrar</button>
         <button type="button" id="fiCancelar" class="sec">Cancelar</button>
         <button type="button" id="fiGuardar">Guardar</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="rubro" class="hoja" aria-labelledby="ruTitulo">
+    <form method="dialog">
+      <div class="asa" aria-hidden="true"></div>
+      <h2 id="ruTitulo">¿En qué rubro va?</h2>
+      <label id="ruComercioFila">Comercio (como sale en el aviso)<input id="ruComercio" autocomplete="off"></label>
+      <p id="ruAyuda" class="nota"></p>
+      <div id="ruOpciones" class="chips-rubro" role="radiogroup" aria-label="Rubro"></div>
+      <label>O escribe un rubro nuevo<input id="ruNuevo" autocomplete="off" maxlength="30" placeholder="Ej.: Mascotas"></label>
+      <div class="botones">
+        <button type="button" id="ruBorrar" class="peligro">Olvidar</button>
+        <button type="button" id="ruCancelar" class="sec">Cancelar</button>
+        <button type="button" id="ruGuardar">Guardar</button>
       </div>
     </form>
   </dialog>
