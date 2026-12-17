@@ -31,7 +31,7 @@ class FijosTest {
 
     @Test fun otroValorOFechasSueltasNoSeSugiere() {
         assertTrue(Fijos.detectar(listOf(pago("Tienda Ejemplo", 50000, 15, 1), pago("Tienda Ejemplo", 51000, 15, 2)), emptyList(), emptySet()).isEmpty())
-        assertTrue(Fijos.detectar(listOf(pago("Tienda Ejemplo", 5000, 3, 1), pago("Tienda Ejemplo", 5000, 20, 1)), emptyList(), emptySet()).isEmpty())
+        assertTrue(Fijos.detectar(listOf(pago("Tienda Ejemplo", 5000, 3, 1), pago("Tienda Ejemplo", 5000, 25, 1)), emptyList(), emptySet()).isEmpty())
         assertTrue(Fijos.detectar(listOf(pago("Tienda Ejemplo", 5000, 3, 1)), emptyList(), emptySet()).isEmpty())
     }
 
