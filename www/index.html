@@ -344,7 +344,9 @@
       <h2 id="fiTitulo">Gasto fijo</h2>
       <label>De qué es<input id="fiNombre"></label>
       <label>Valor<input id="fiMonto" type="number" inputmode="numeric" min="1" step="1"></label>
-      <label>Días del mes en que se paga (ej. 15 o 15, 30)<input id="fiDias" inputmode="numeric"></label>
+      <p>¿Con cuál quincena lo pagas? Puedes marcar las dos.</p>
+      <label class="fila"><input id="fiQ15" type="checkbox"> Con la quincena del 15</label>
+      <label class="fila"><input id="fiQ30" type="checkbox"> Con la quincena del 30</label>
       <div class="botones">
         <button type="button" id="fiBorrar" class="peligro">Borrar</button>
         <button type="button" id="fiCancelar" class="sec">Cancelar</button>

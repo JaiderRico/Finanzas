@@ -141,6 +141,15 @@ object Nube {
                 base.agregarPendiente(nombre, monto, cmd.optString("cuando").trim())
                 "Gasto pendiente anotado: $nombre, $monto"
             }
+            "fijo" -> {
+                val monto = cmd.optLong("monto", 0)
+                val nombre = cmd.optString("nombre").trim()
+                val q = cmd.optJSONArray("quincenas")
+                    ?.let { a -> (0 until a.length()).map { a.getInt(it) }.filter { it == 15 || it == 30 } }.orEmpty().distinct()
+                require(monto > 0 && nombre.isNotEmpty() && q.isNotEmpty()) { "Falta el nombre, el valor o la quincena (15 y/o 30)" }
+                base.guardarFijo(nombre, monto, q)
+                "Gasto fijo guardado: $nombre, $monto, con la quincena del ${q.joinToString(" y ")}"
+            }
             "pendiente_pagado" -> {
                 val quitado = base.quitarPendientePorNombre(cmd.optString("nombre"))
                     ?: throw IllegalArgumentException("No encontré ese pendiente")

@@ -1,9 +1,9 @@
-## Finanzas 1.12.0 — Pendientes, gastos fijos y pasajes
+## Finanzas 1.13.0 — Gastos fijos por quincena
 
-- Al corregir un movimiento puedes marcar **Es el pago de un gasto pendiente**: elige cuál y se cierra solo.
-- Claude ya puede cerrar un gasto pendiente por chat.
-- Nueva tarjeta **Gastos fijos** (internet, funeraria, gatos…): valor y días del mes, y cuánto toca pagar en la quincena.
-- En Ajustes, **Pasajes en metro**: lo que vale un viaje con la cívica estudiantil y con la personal, y los días que vas. Cambias de cívica con un selector y los pasajes de la quincena se recalculan.
+- En **Gastos fijos** escoges con cuál quincena pagas cada uno: la del 15, la del 30 o las dos.
+- La tarjeta te muestra cuánto te toca con la quincena del 15 y cuánto con la del 30, con los pasajes incluidos.
+- Los gastos fijos que ya tenías de la 1.12 se pasan solos a la quincena que les tocaba.
+- Claude puede dejar gastos fijos desde el chat.
 
 ### Cómo aplicarlo
 Actualiza desde el aviso morado y abre la app. No hay que hacer nada en Termux.

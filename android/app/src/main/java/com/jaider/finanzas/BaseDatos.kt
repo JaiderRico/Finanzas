@@ -194,6 +194,18 @@ class BaseDatos private constructor(context: Context) : SQLiteOpenHelper(context
     /** Gastos que se repiten (internet, funeraria…): nombre, valor y los días del mes en que se pagan. */
     fun fijos(): JSONArray = JSONArray(ajuste("fijos") ?: "[]")
 
+    /** Agrega o cambia (por nombre) un gasto fijo. [quincenas]: 15 y/o 30, con cuál quincena se paga. */
+    fun guardarFijo(nombre: String, monto: Long, quincenas: List<Int>) {
+        val lista = fijos()
+        val nuevo = JSONObject().put("nombre", nombre).put("monto", monto).put("q", JSONArray(quincenas))
+        var puesto = false
+        for (i in 0 until lista.length()) {
+            if (lista.getJSONObject(i).getString("nombre").equals(nombre, ignoreCase = true)) { lista.put(i, nuevo); puesto = true }
+        }
+        if (!puesto) lista.put(nuevo)
+        guardarAjuste("fijos", lista.toString())
+    }
+
     /** Cuánto cuesta ir y volver en metro, y a cuál cívica le toca ahora. */
     fun transporte(): JSONObject = JSONObject(ajuste("transporte") ?: "{}")
 

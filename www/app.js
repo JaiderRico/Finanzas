@@ -254,19 +254,23 @@ function pintarTarjetas() {
 }
 
 let fijoEditando = null;
-const quincenaDe = (dia) => (dia <= 15 ? 1 : 2);
+// Con qué quincena se paga: 15 o 30. Los de la 1.12 traían días del mes.
+const quincenasDe = (f) => f.q || [...new Set((f.dias || []).map((d) => (d <= 15 ? 15 : 30)))];
+
+// La quincena de la plata que te cayó último: del 15 al día antes del último del mes, la del 15; si no, la del 30.
+function quincenaActual() {
+  const h = new Date();
+  const fin = new Date(h.getFullYear(), h.getMonth() + 1, 0).getDate();
+  return h.getDate() >= 15 && h.getDate() < fin ? 15 : 30;
+}
 
 function pintarFijos() {
   const lista = datos.fijos || [];
-  const hoy = new Date().getDate();
-  const q = quincenaDe(hoy);
-  // Cada fecha de pago cuenta su valor completo (la funeraria el 15 y el 30 son dos pagos).
-  const deEsta = (f) => (f.dias || []).filter((d) => quincenaDe(d) === q).length * f.monto;
-  const t = datos.transporte || {};
-  const pasajes = pasajesQuincena(t);
-  const total = lista.reduce((s, f) => s + deEsta(f), 0) + pasajes;
+  const pasajes = pasajesQuincena(datos.transporte || {});
+  const de = (q) => lista.filter((f) => quincenasDe(f).includes(q)).reduce((s, f) => s + f.monto, 0) + pasajes;
+  const ahora = quincenaActual();
   $('fijosTotal').textContent = lista.length || pasajes
-    ? `Esta quincena (${q === 1 ? 'del 1 al 15' : 'del 16 al fin de mes'}): ${pesos.format(total)}${pasajes ? `, con ${pesos.format(pasajes)} de pasajes` : ''}.`
+    ? `Con la quincena del 15: ${pesos.format(de(15))}${ahora === 15 ? ' (la de ahora)' : ''}. Con la del 30: ${pesos.format(de(30))}${ahora === 30 ? ' (la de ahora)' : ''}.${pasajes ? ` Incluye ${pesos.format(pasajes)} de pasajes en cada una.` : ''}`
     : 'Todavía no tienes gastos fijos.';
   $('fijos').replaceChildren(...lista.map((f, i) => {
     const li = el('li');
@@ -274,7 +278,7 @@ function pintarFijos() {
     boton.type = 'button';
     boton.onclick = () => abrirFijo(i);
     const texto = el('span', '', f.nombre);
-    texto.append(el('br'), el('small', '', `${pesos.format(f.monto)} · día ${(f.dias || []).join(' y ')}`));
+    texto.append(el('br'), el('small', '', `${pesos.format(f.monto)} · quincena del ${quincenasDe(f).join(' y ')}`));
     li.append(texto, boton);
     return li;
   }));
@@ -282,10 +286,12 @@ function pintarFijos() {
 
 function abrirFijo(i) {
   fijoEditando = i;
-  const f = i == null ? { nombre: '', monto: '', dias: [] } : datos.fijos[i];
+  const f = i == null ? { nombre: '', monto: '' } : datos.fijos[i];
   $('fiNombre').value = f.nombre;
   $('fiMonto').value = f.monto;
-  $('fiDias').value = (f.dias || []).join(', ');
+  const q = i == null ? [] : quincenasDe(f);
+  $('fiQ15').checked = q.includes(15);
+  $('fiQ30').checked = q.includes(30);
   $('fiBorrar').hidden = i == null;
   $('fijo').showModal();
 }
@@ -618,9 +624,9 @@ async function iniciar() {
   $('abrirFijo').onclick = () => abrirFijo(null);
   $('fiCancelar').onclick = () => $('fijo').close();
   $('fiGuardar').onclick = async () => {
-    const dias = $('fiDias').value.split(/[^0-9]+/).map(Number).filter((d) => d >= 1 && d <= 31);
-    const nuevo = { nombre: $('fiNombre').value.trim(), monto: Math.round(Number($('fiMonto').value)) || 0, dias };
-    if (!nuevo.nombre || nuevo.monto <= 0 || !dias.length) return mensaje('Escribe de qué es, el valor y el día');
+    const q = [...($('fiQ15').checked ? [15] : []), ...($('fiQ30').checked ? [30] : [])];
+    const nuevo = { nombre: $('fiNombre').value.trim(), monto: Math.round(Number($('fiMonto').value)) || 0, q };
+    if (!nuevo.nombre || nuevo.monto <= 0 || !q.length) return mensaje('Escribe de qué es, el valor y con cuál quincena');
     const lista = [...(datos.fijos || [])];
     if (fijoEditando == null) lista.push(nuevo); else lista[fijoEditando] = nuevo;
     await llamar('guardarFijos', { lista });
