@@ -121,6 +121,9 @@ class BaseDatos private constructor(context: Context) : SQLiteOpenHelper(context
         return lista
     }
 
+    /** Nu descuenta el 4x1000 de cada salida de la cuenta, sin avisar. Viene activo; se apaga en Ajustes. */
+    fun cobraCuatroPorMil(): Boolean = ajuste("gmf_nu") != "0"
+
     class Cuentas(val saldos: Map<String, Long>, val debo: Long?) {
         val tengo: Long? get() = if (saldos.isEmpty()) null else saldos.values.sum()
     }
@@ -146,6 +149,7 @@ class BaseDatos private constructor(context: Context) : SQLiteOpenHelper(context
         val desdeDebo = ajuste("deuda_fecha")?.toLongOrNull() ?: Long.MAX_VALUE
         val inicio = minOf(desde.values.minOrNull() ?: Long.MAX_VALUE, desdeDebo)
         val tarjetas = tarjetasCredito()
+        val cuatroPorMil = cobraCuatroPorMil()
         readableDatabase.rawQuery(
             "SELECT id, tipo, monto, credito, fecha, motivo FROM movimientos WHERE fecha>? AND monto IS NOT NULL AND duplicado_de IS NULL AND prueba=0",
             arrayOf(inicio.toString())
@@ -164,7 +168,7 @@ class BaseDatos private constructor(context: Context) : SQLiteOpenHelper(context
                     !it.isNull(5) && it.getString(5) == Clasificador.MOTIVO_ENTRE_BANCOS
                 val efecto = if (emparejado) Saldo.efectoEntrePropias(monto, texto)
                 else Saldo.efecto(tipo, monto, texto, credito)
-                saldos[c] = saldos.getValue(c) + efecto
+                saldos[c] = saldos.getValue(c) + Saldo.efectoConImpuesto(c, efecto, cuatroPorMil)
             }
         }
         return Cuentas(saldos, debo?.coerceAtLeast(0))

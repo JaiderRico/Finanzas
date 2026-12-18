@@ -1121,6 +1121,12 @@ async function iniciar() {
 
   const ajustes = await llamar('leerAjustes');
   $('cuentas').value = ajustes.cuentasPropias;
+  $('gmfActivo').checked = ajustes.cuatroPorMil !== false;
+  $('gmfActivo').onchange = async () => {
+    await llamar('guardarCuatroPorMil', { activo: $('gmfActivo').checked });
+    mensaje('Guardado');
+    cargar();
+  };
   $('guardarCuentas').onclick = async () => {
     await llamar('guardarAjustes', { cuentasPropias: $('cuentas').value });
     mensaje('Guardado');

@@ -210,6 +210,7 @@ object Nube {
             .put("actualizado", formato.format(Date()))
             .put("version", context.packageManager.getPackageInfo(context.packageName, 0).versionName)
             .put("saldos", JSONObject(cuentas.saldos as Map<*, *>))
+            .put("cuatroPorMil", base.cobraCuatroPorMil())
             .put("debo", cuentas.debo ?: JSONObject.NULL)
             .put("movimientos", movimientos)
             .put("pendientes", base.pendientes())

@@ -455,7 +455,16 @@ class FinanzasPlugin : Plugin() {
     @PluginMethod
     fun leerAjustes(call: PluginCall) {
         call.resolve(JSObject().put("cuentasPropias", base.ajuste("cuentas_propias") ?: "")
+            .put("cuatroPorMil", base.cobraCuatroPorMil())
             )
+    }
+
+    /** Activa o apaga el 4x1000 que Nu descuenta de cada salida. */
+    @PluginMethod
+    fun guardarCuatroPorMil(call: PluginCall) {
+        base.guardarAjuste("gmf_nu", if (call.getBoolean("activo", true) == true) "1" else "0")
+        call.resolve()
+        Nube.pronto(context)
     }
 
     @PluginMethod

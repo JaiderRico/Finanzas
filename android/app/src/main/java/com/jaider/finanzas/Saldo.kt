@@ -63,6 +63,16 @@ object Saldo {
         else -> 0
     }
 
+    /** Impuesto 4x1000 (GMF): 4 pesos por cada 1.000 que salen de la cuenta, al peso más cercano. */
+    fun cuatroPorMil(salida: Long): Long = if (salida <= 0) 0 else (salida * 4 + 500) / 1000
+
+    /**
+     * Lo que de verdad cambia una cuenta con un [efecto]. Si es Nu y el cobro está activo, a cada
+     * salida se le suma el 4x1000 que el banco descuenta aparte sin avisar.
+     */
+    fun efectoConImpuesto(cuenta: String, efecto: Long, cobraCuatroPorMil: Boolean): Long =
+        if (cobraCuatroPorMil && cuenta == "nu" && efecto < 0) efecto - cuatroPorMil(-efecto) else efecto
+
     fun efecto(tipo: String, monto: Long, texto: String, credito: Boolean): Long {
         return when (tipo) {
             Clasificador.INGRESO -> monto

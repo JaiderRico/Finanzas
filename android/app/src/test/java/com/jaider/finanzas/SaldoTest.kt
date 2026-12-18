@@ -38,6 +38,22 @@ class SaldoTest {
         assertEquals(-500L, Saldo.efectoDeuda(Clasificador.PAGO_TARJETA, 500, false))
     }
 
+    @Test fun cuatroPorMil() {
+        assertEquals(0L, Saldo.cuatroPorMil(0))
+        assertEquals(4L, Saldo.cuatroPorMil(1000))
+        assertEquals(40L, Saldo.cuatroPorMil(10000))
+        assertEquals(37L, Saldo.cuatroPorMil(9350))   // 37,4 -> 37
+        assertEquals(2L, Saldo.cuatroPorMil(500))     // 2,0
+        assertEquals(1L, Saldo.cuatroPorMil(125))     // 0,5 -> 1
+        // Solo Nu, solo salidas y solo si está activo.
+        assertEquals(-10040L, Saldo.efectoConImpuesto("nu", -10000, true))
+        assertEquals(-10000L, Saldo.efectoConImpuesto("nu", -10000, false))
+        assertEquals(-10000L, Saldo.efectoConImpuesto("nequi", -10000, true))
+        assertEquals(-10000L, Saldo.efectoConImpuesto("bancolombia", -10000, true))
+        assertEquals(10000L, Saldo.efectoConImpuesto("nu", 10000, true))
+        assertEquals(0L, Saldo.efectoConImpuesto("nu", 0, true))
+    }
+
     @Test fun efectos() {
         assertEquals(500L, Saldo.efecto(Clasificador.INGRESO, 500, "", false))
         assertEquals(-500L, Saldo.efecto(Clasificador.COMPRA, 500, "", false))
