@@ -167,6 +167,18 @@ object Nube {
                 require(Rubros.clave(comercio).isNotEmpty() && rubro.isNotEmpty()) { "Falta el comercio o el rubro" }
                 "Rubro aprendido: $comercio → ${base.guardarRubro(comercio, rubro)}"
             }
+            "lista" -> {
+                val lista = cmd.optString("lista").trim().ifEmpty { "Mercado" }.take(30)
+                val items = cmd.optJSONArray("items") ?: JSONArray()
+                val productos = (0 until items.length()).mapNotNull { items.optJSONObject(it) }.mapNotNull { o ->
+                    val nombre = o.optString("nombre").trim().take(60)
+                    if (nombre.isEmpty()) null
+                    else Triple(nombre, o.optDouble("cantidad", 1.0).takeIf { it > 0 } ?: 1.0, o.optLong("precio", 0))
+                }
+                require(productos.isNotEmpty()) { "La lista no trae productos" }
+                base.agregarALista(lista, productos)
+                "Agregado a la lista $lista: ${productos.joinToString { it.first }}"
+            }
             "pendiente_pagado" -> {
                 val quitado = base.quitarPendientePorNombre(cmd.optString("nombre"))
                     ?: throw IllegalArgumentException("No encontré ese pendiente")
@@ -217,6 +229,8 @@ object Nube {
             .put("fijos", base.fijos())
             .put("transporte", base.transporte())
             .put("rubros", base.rubros())
+            .put("listas", base.listas())
+            .put("plan", base.plan())
             .put("claudeLog", registro)
     }
 

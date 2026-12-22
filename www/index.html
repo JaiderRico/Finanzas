@@ -26,15 +26,22 @@
     <symbol id="i-billete" viewBox="0 0 24 24"><rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/><path d="M6 9v.01M18 15v.01"/></symbol>
     <symbol id="i-etiqueta" viewBox="0 0 24 24"><path d="M3 12V4h8l10 10-8 8L3 12z"/><path d="M7.5 7.5h.01"/></symbol>
     <symbol id="i-alerta" viewBox="0 0 24 24"><path d="M12 4l9 16H3L12 4z"/><path d="M12 10v4M12 17h.01"/></symbol>
+    <symbol id="i-inicio" viewBox="0 0 24 24"><path d="M4 11l8-7 8 7v8a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1z"/></symbol>
+    <symbol id="i-carrito" viewBox="0 0 24 24"><path d="M3 4h2.5l2 11h10l2-8H6.5"/><circle cx="9" cy="19.5" r="1.3"/><circle cx="16.5" cy="19.5" r="1.3"/></symbol>
+    <symbol id="i-bien" viewBox="0 0 24 24"><path d="M5 12.500l4.5 4.500L19 7.5"/></symbol>
+    <symbol id="i-mal" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+    <symbol id="i-dato" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></symbol>
+    <symbol id="i-idea" viewBox="0 0 24 24"><path d="M9 18h6M10 21h4M8.5 15a6 6 0 1 1 7 0c-.6.5-.8 1-.8 1.500H9.300c0-.5-.2-1-.8-1.500z"/></symbol>
+    <symbol id="i-ojo" viewBox="0 0 24 24"><path d="M12 4l9 16H3L12 4z"/><path d="M12 10v4M12 17h.01"/></symbol>
   </svg>
 
   <header>
     <h1 id="tituloVista">Finanzas</h1>
-    <span id="version"></span>
+    <button type="button" id="irAjustes" class="redondo" data-ir="ajustes" aria-label="Ajustes"><svg class="icono"><use href="#i-ajustes"/></svg></button>
   </header>
 
   <main>
-    <section id="v-movimientos">
+    <section id="v-inicio">
       <button type="button" id="alerta" class="alerta" hidden>
         <svg class="icono"><use href="#i-alerta"/></svg><span id="alertaTexto"></span><svg class="icono"><use href="#i-der"/></svg>
       </button>
@@ -43,17 +50,18 @@
         <svg class="icono"><use href="#i-descarga"/></svg><span id="avisoActualizarTexto"></span><svg class="icono"><use href="#i-der"/></svg>
       </button>
 
-      <!-- Reservado para una etapa futura: deuda de la tarjeta y sobrante de la quincena. -->
-      <div id="resumenFuturo" class="futuro" hidden></div>
-
-      <div class="tarjeta lectura">
-        <span id="lecturaTexto">Leyendo tus avisos</span>
-        <button type="button" id="lecturaBoton" class="sec">Apagar</button>
+      <div class="hero">
+        <p id="heroRotulo">Hoy puedes gastar</p>
+        <div id="heroCifra" class="heroCifra">—</div>
+        <p id="heroNota"></p>
+        <div id="heroTira" class="tira" role="img"></div>
+        <div id="heroExtremos" class="extremos"><span></span><span></span></div>
+        <details id="heroCuenta">
+          <summary>De dónde sale<svg class="icono"><use href="#i-der"/></svg></summary>
+          <ul id="heroPartes"></ul>
+          <button type="button" id="abrirPlan">Cambiar mi plan</button>
+        </details>
       </div>
-
-      <div id="tarjetasNuevas"></div>
-      <div id="fijosSugeridos"></div>
-      <div id="rubrosNuevos"></div>
 
       <div class="tarjeta cuentas">
         <div class="par">
@@ -68,6 +76,18 @@
         </div>
       </div>
 
+      <div id="tarjetasNuevas"></div>
+      <div id="fijosSugeridos"></div>
+      <div id="rubrosNuevos"></div>
+
+      <button type="button" class="atajo" data-ir="compras">
+        <span class="insignia"><svg class="icono"><use href="#i-carrito"/></svg></span>
+        <span><b>¿Lo compro?</b><small>Dime qué es y cuánto vale antes de pagarlo</small></span>
+        <svg class="icono"><use href="#i-der"/></svg>
+      </button>
+
+      <div id="inicioHallazgos"></div>
+
       <div class="tarjeta">
         <h2>Gastos pendientes</h2>
         <p id="pendientesTotal" class="nota"></p>
@@ -75,46 +95,89 @@
         <div class="botones"><button type="button" id="abrirPendiente" class="sec">Agregar pendiente</button></div>
       </div>
 
-      <div class="tarjeta">
-        <h2>Gastos fijos</h2>
-        <p id="fijosTotal" class="nota"></p>
+      <details class="tarjeta">
+        <summary><span><h2>Gastos fijos</h2><small id="fijosTotal"></small></span><svg class="icono"><use href="#i-der"/></svg></summary>
         <ul id="fijos" class="porCuenta"></ul>
         <div class="botones"><button type="button" id="abrirFijo" class="sec">Agregar fijo</button></div>
+      </details>
+
+      <div class="lectura">
+        <span id="lecturaTexto">Leyendo tus avisos</span>
+        <button type="button" id="lecturaBoton" class="sec">Apagar</button>
       </div>
+    </section>
 
-      <div class="tarjeta resumen">
-        <div class="mes">
-          <button type="button" id="mesAntes" class="redondo" aria-label="Mes anterior"><svg class="icono"><use href="#i-izq"/></svg></button>
-          <strong id="mesNombre"></strong>
-          <button type="button" id="mesDespues" class="redondo" aria-label="Mes siguiente"><svg class="icono"><use href="#i-der"/></svg></button>
-        </div>
-        <small class="rotulo">Balance del mes</small>
-        <div id="balance" class="balance"></div>
-        <div class="chips">
-          <div class="chip gasto"><small>Gastos</small><b id="totGastos"></b></div>
-          <div class="chip ingreso"><small>Ingresos</small><b id="totIngresos"></b></div>
-          <div class="chip pago"><small>Pagos tarjeta</small><b id="totTarjeta"></b></div>
-        </div>
+    <section id="v-movimientos" hidden>
+      <div class="mes">
+        <button type="button" id="mesAntes" class="redondo" aria-label="Mes anterior"><svg class="icono"><use href="#i-izq"/></svg></button>
+        <strong id="mesNombre"></strong>
+        <button type="button" id="mesDespues" class="redondo" aria-label="Mes siguiente"><svg class="icono"><use href="#i-der"/></svg></button>
       </div>
-
-      <div class="tarjeta">
-        <h2>En qué se fue</h2>
-        <div id="dona"></div>
+      <div class="cifras4">
+        <div><small>Balance</small><b id="balance"></b></div>
+        <div class="t-ingreso"><small>Ingresos</small><b id="totIngresos"></b></div>
+        <div class="t-gasto"><small>Gastos</small><b id="totGastos"></b></div>
+        <div class="t-pago"><small>Pagos tarjeta</small><b id="totTarjeta"></b></div>
       </div>
-
-      <button type="button" id="abrirFactura" class="sec ancho">Pegar factura</button>
-
+      <input id="buscar" type="search" placeholder="Buscar comercio, producto o rubro" aria-label="Buscar movimientos" autocomplete="off">
+      <div id="filtros" class="filtros" role="group" aria-label="Filtrar movimientos">
+        <button type="button" data-filtro="todo" aria-pressed="true">Todo</button>
+        <button type="button" data-filtro="revisar" aria-pressed="false">Por revisar<span id="nRevisar" hidden></span></button>
+        <button type="button" data-filtro="compra" aria-pressed="false">Gastos</button>
+        <button type="button" data-filtro="ingreso" aria-pressed="false">Ingresos</button>
+        <button type="button" data-filtro="tarjeta" aria-pressed="false">Con tarjeta</button>
+      </div>
+      <p id="listaNota" class="nota" hidden></p>
       <div id="lista"></div>
+      <button type="button" id="abrirFactura" class="sec ancho separado">Pegar factura</button>
     </section>
 
     <section id="v-graficas" hidden>
+      <div class="segmento" role="group" aria-label="Período">
+        <button type="button" data-periodo="mes" aria-pressed="true">Por mes</button>
+        <button type="button" data-periodo="quincena" aria-pressed="false">Por quincena</button>
+      </div>
+
+      <div id="porMes">
+        <div class="mes">
+          <button type="button" id="grAntes" class="redondo" aria-label="Mes anterior"><svg class="icono"><use href="#i-izq"/></svg></button>
+          <strong id="grMes"></strong>
+          <button type="button" id="grDespues" class="redondo" aria-label="Mes siguiente"><svg class="icono"><use href="#i-der"/></svg></button>
+        </div>
+        <div class="tarjeta">
+          <small class="rotulo">Gastado en el mes</small>
+          <div id="grTotal" class="balance"></div>
+          <p id="grCompara" class="nota"></p>
+          <div id="grLinea"></div>
+          <p id="grLineaNota" class="nota lectura-grafica"></p>
+        </div>
+        <div id="grDatos" class="fichas"></div>
+        <div id="grHallazgos"></div>
+        <div class="tarjeta">
+          <h2>En qué se fue</h2>
+          <div id="grDona"></div>
+          <div id="grRubros" class="rubros"></div>
+        </div>
+        <div class="tarjeta">
+          <h2>Tus días</h2>
+          <p class="nota">Entre más fuerte el color, más gastaste. Toca un día para ver qué compraste.</p>
+          <div id="grCalendario" class="calendario"></div>
+          <div id="grDia" aria-live="polite"></div>
+        </div>
+        <div class="tarjeta"><h2>Mes a mes</h2><div id="grMeses"></div></div>
+        <div class="tarjeta"><h2>Dónde gastaste más</h2><div id="grComercios"></div></div>
+        <div class="tarjeta"><h2>Días que más gastaste</h2><div id="grTop"></div></div>
+        <div class="tarjeta"><h2>Por día de la semana</h2><div id="grSemana"></div></div>
+      </div>
+
+      <div id="porQuincena" hidden>
       <div class="tarjeta resumen">
         <div class="mes">
           <button type="button" id="qAntes" class="redondo" aria-label="Quincena anterior"><svg class="icono"><use href="#i-izq"/></svg></button>
           <span><strong id="qNombre"></strong><small id="qFechas" class="rotulo"></small></span>
           <button type="button" id="qDespues" class="redondo" aria-label="Quincena siguiente"><svg class="icono"><use href="#i-der"/></svg></button>
         </div>
-        <small class="rotulo">Te queda libre</small>
+        <small class="rotulo">Lo que sobra de esta quincena</small>
         <div id="qLibre" class="balance"></div>
         <div class="chips">
           <div class="chip ingreso"><small>Te llegó</small><b id="qLlego"></b></div>
@@ -156,29 +219,53 @@
         <h2>Gastos fijos de la quincena</h2>
         <ul id="qFijos" class="porCuenta fijosQ"></ul>
       </div>
-      <div class="tarjeta">
-        <div class="mes">
-          <button type="button" id="grAntes" class="redondo" aria-label="Mes anterior"><svg class="icono"><use href="#i-izq"/></svg></button>
-          <strong id="grMes"></strong>
-          <button type="button" id="grDespues" class="redondo" aria-label="Mes siguiente"><svg class="icono"><use href="#i-der"/></svg></button>
-        </div>
-        <small class="rotulo">Gastado en el mes</small>
-        <div id="grTotal" class="balance"></div>
-        <p id="grCompara" class="nota"></p>
       </div>
-      <div class="tarjeta">
-        <h2>Gasto por día</h2>
-        <div id="grDias" class="columnas"></div>
-        <p id="grDia" class="nota"></p>
-      </div>
-      <div class="tarjeta"><h2>Días que más gastaste</h2><div id="grTop"></div></div>
-      <div class="tarjeta"><h2>En qué gastaste más</h2><div id="grComercios"></div></div>
-      <div class="tarjeta"><h2>Por día de la semana</h2><div id="grSemana"></div></div>
     </section>
 
-    <section id="v-revisar" hidden>
-      <p class="ayuda">No estoy seguro de estos. Toca uno para corregirlo.</p>
-      <div id="listaRevisar"></div>
+    <section id="v-compras" hidden>
+      <div class="segmento" role="group" aria-label="Compras">
+        <button type="button" data-compras="consejo" aria-pressed="true">¿Lo compro?</button>
+        <button type="button" data-compras="listas" aria-pressed="false">Mis listas</button>
+      </div>
+
+      <div id="coConsejo">
+        <form id="coForma" class="tarjeta">
+          <label>Qué quieres comprar<input id="coNombre" autocomplete="off" maxlength="60"></label>
+          <label>Cuánto vale<input id="coPrecio" class="miles" inputmode="numeric" autocomplete="off" placeholder="0"></label>
+          <fieldset><legend>Es algo que…</legend>
+            <div class="opcionesR">
+              <label><input type="radio" name="coClase" value="necesito"><span>Necesito</span></label>
+              <label><input type="radio" name="coClase" value="util"><span>Me sirve</span></label>
+              <label><input type="radio" name="coClase" value="gusto" checked><span>Me gusta</span></label>
+            </div>
+          </fieldset>
+          <fieldset><legend>Lo pagaría con</legend>
+            <div class="opcionesR dos">
+              <label><input type="radio" name="coFormaPago" value="cuenta" checked><span>Mis cuentas</span></label>
+              <label><input type="radio" name="coFormaPago" value="tarjeta"><span>Tarjeta</span></label>
+            </div>
+          </fieldset>
+          <label id="coCuotasFila" hidden>A cuántas cuotas<input id="coCuotas" type="number" inputmode="numeric" min="1" max="48" value="1"></label>
+          <label>Rubro<select id="coRubro"></select></label>
+          <button type="submit" class="ancho">Dime si lo compro</button>
+        </form>
+        <div id="coRespuesta" aria-live="polite"></div>
+      </div>
+
+      <div id="coListas" hidden>
+        <div id="liPestanas" class="filtros" role="group" aria-label="Mis listas"></div>
+        <div class="tarjeta">
+          <div class="liCabeza"><h2 id="liNombre"></h2><button type="button" id="liEditar" class="sec">Editar</button></div>
+          <p id="liTotal" class="nota"></p>
+          <form id="liForma" class="liForma">
+            <input id="liTexto" autocomplete="off" maxlength="80" aria-label="Producto para agregar" enterkeyhint="done">
+            <button type="submit">Agregar</button>
+          </form>
+          <ul id="liItems" class="liItems"></ul>
+          <div id="liPie" class="botones"><button type="button" id="liListo">Ya compré lo marcado</button></div>
+        </div>
+        <div id="liSugeridos"></div>
+      </div>
     </section>
 
     <section id="v-ajustes" hidden>
@@ -310,10 +397,10 @@
   </main>
 
   <nav>
-    <button type="button" data-vista="movimientos" class="activa"><svg class="icono"><use href="#i-lista"/></svg>Movimientos</button>
-    <button type="button" data-vista="graficas"><svg class="icono"><use href="#i-grafica"/></svg>Gráficas</button>
-    <button type="button" data-vista="revisar"><svg class="icono"><use href="#i-revisar"/></svg>Revisar<span id="nRevisar" class="globo" hidden></span></button>
-    <button type="button" data-vista="ajustes"><svg class="icono"><use href="#i-ajustes"/></svg>Ajustes</button>
+    <button type="button" data-vista="inicio" class="activa"><svg class="icono"><use href="#i-inicio"/></svg>Inicio</button>
+    <button type="button" data-vista="movimientos"><svg class="icono"><use href="#i-lista"/></svg>Movimientos<span id="globoRevisar" class="globo" hidden></span></button>
+    <button type="button" data-vista="graficas"><svg class="icono"><use href="#i-grafica"/></svg>Análisis</button>
+    <button type="button" data-vista="compras"><svg class="icono"><use href="#i-carrito"/></svg>Compras</button>
   </nav>
 
   <dialog id="editor" class="hoja" aria-labelledby="edTitulo">
@@ -451,8 +538,82 @@
     </form>
   </dialog>
 
+  <dialog id="plan" class="hoja" aria-labelledby="plTitulo">
+    <form method="dialog">
+      <div class="asa" aria-hidden="true"></div>
+      <h2 id="plTitulo">Mi plan</h2>
+      <p>Con esto calculo cuánto puedes gastar y si te conviene una compra. Deja vacío lo que no uses.</p>
+      <label>Cuánto te llega en una quincena<input id="plIngreso" class="miles" inputmode="numeric" autocomplete="off"></label>
+      <label>Cuándo te vuelve a llegar plata<input id="plProximo" type="date"></label>
+      <p class="nota">Si la fecha queda vacía o ya pasó, uso el 15 y el último día del mes.</p>
+      <label>Cuánto vas a abonar a la tarjeta en cada quincena<input id="plAbono" class="miles" inputmode="numeric" autocomplete="off"></label>
+      <label>Plata que no quieres tocar<input id="plColchon" class="miles" inputmode="numeric" autocomplete="off"></label>
+      <div class="botones">
+        <button type="button" id="plCancelar" class="sec">Cancelar</button>
+        <button type="button" id="plGuardar">Guardar</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="tope" class="hoja" aria-labelledby="toTitulo">
+    <form method="dialog">
+      <div class="asa" aria-hidden="true"></div>
+      <h2 id="toTitulo"></h2>
+      <p>Lo máximo que quieres gastar en este rubro cada mes. Te aviso cuando te acerques.</p>
+      <label>Tope del mes<input id="toValor" class="miles" inputmode="numeric" autocomplete="off"></label>
+      <div class="botones">
+        <button type="button" id="toQuitar" class="peligro">Quitar tope</button>
+        <button type="button" id="toCancelar" class="sec">Cancelar</button>
+        <button type="button" id="toGuardar">Guardar</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="producto" class="hoja" aria-labelledby="prTitulo">
+    <form method="dialog">
+      <div class="asa" aria-hidden="true"></div>
+      <h2 id="prTitulo">Editar producto</h2>
+      <label>Producto<input id="prNombre" autocomplete="off" maxlength="60"></label>
+      <label>Cantidad<input id="prCantidad" type="number" inputmode="decimal" min="0.1" step="any"></label>
+      <label>Precio de cada uno<input id="prPrecio" class="miles" inputmode="numeric" autocomplete="off"></label>
+      <div class="botones">
+        <button type="button" id="prBorrar" class="peligro">Borrar</button>
+        <button type="button" id="prCancelar" class="sec">Cancelar</button>
+        <button type="button" id="prGuardar">Guardar</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="listaEd" class="hoja" aria-labelledby="leTitulo">
+    <form method="dialog">
+      <div class="asa" aria-hidden="true"></div>
+      <h2 id="leTitulo"></h2>
+      <label>Nombre<input id="leNombre" autocomplete="off" maxlength="30"></label>
+      <label>Tipo<select id="leTipo"><option value="mercado">Compras para hacer</option><option value="deseos">Deseos: te digo si ya puedes comprar cada cosa</option></select></label>
+      <div class="botones">
+        <button type="button" id="leBorrar" class="peligro">Borrar</button>
+        <button type="button" id="leCancelar" class="sec">Cancelar</button>
+        <button type="button" id="leGuardar">Guardar</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="comprado" class="hoja" aria-labelledby="cpTitulo">
+    <form method="dialog">
+      <div class="asa" aria-hidden="true"></div>
+      <h2 id="cpTitulo">¿Cómo lo pagaste?</h2>
+      <p>Con banco o tarjeta, el aviso ya lo registra: aquí solo se quita de la lista. En efectivo lo anoto como gasto.</p>
+      <label>Total pagado<input id="cpTotal" class="miles" inputmode="numeric" autocomplete="off"></label>
+      <button type="button" id="cpBanco" class="ancho">Con banco o tarjeta</button>
+      <button type="button" id="cpEfectivo" class="sec ancho">En efectivo</button>
+      <button type="button" id="cpCancelar" class="sec ancho">Cancelar</button>
+    </form>
+  </dialog>
+
   <div id="mensaje" role="status" hidden></div>
   <script src="quincena.js"></script>
+  <script src="analisis.js"></script>
+  <script src="vistas.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

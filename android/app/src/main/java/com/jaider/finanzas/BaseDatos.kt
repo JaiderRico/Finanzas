@@ -244,6 +244,32 @@ class BaseDatos private constructor(context: Context) : SQLiteOpenHelper(context
         return Rubros.nombre(rubro)
     }
 
+    /** Listas de compra: [{id, nombre, tipo: mercado|deseos, items: [{id, n: nombre, c: cantidad, p: precio, ok}]}]. */
+    fun listas(): JSONArray = try { JSONArray(ajuste("listas") ?: "[]") } catch (e: Exception) { JSONArray() }
+
+    /** Lo que escribiste para planear: ingreso, abono a la tarjeta, colchón, próximo pago y topes por rubro. */
+    fun plan(): JSONObject = try { JSONObject(ajuste("plan") ?: "{}") } catch (e: Exception) { JSONObject() }
+
+    /** Suma productos a una lista por su nombre (la crea si no existe). Si el producto ya estaba sin marcar, lo actualiza. */
+    fun agregarALista(nombre: String, productos: List<Triple<String, Double, Long>>) {
+        val todas = listas()
+        val buscada = Rubros.clave(nombre)
+        val ahora = System.currentTimeMillis()
+        val lista = (0 until todas.length()).mapNotNull { todas.optJSONObject(it) }
+            .firstOrNull { Rubros.clave(it.optString("nombre")) == buscada }
+            ?: JSONObject().put("id", ahora).put("nombre", nombre)
+                .put("tipo", if (buscada == "deseos") "deseos" else "mercado").put("items", JSONArray()).also { todas.put(it) }
+        val items = lista.optJSONArray("items") ?: JSONArray().also { lista.put("items", it) }
+        productos.forEachIndexed { i, (producto, cantidad, precio) ->
+            val previo = (0 until items.length()).mapNotNull { items.optJSONObject(it) }
+                .firstOrNull { !it.optBoolean("ok") && Rubros.clave(it.optString("n")) == Rubros.clave(producto) }
+            val item = previo ?: JSONObject().put("id", ahora + 1 + i).put("n", producto).put("ok", false).also { items.put(it) }
+            item.put("c", cantidad)
+            if (precio > 0) item.put("p", precio)
+        }
+        guardarAjuste("listas", todas.toString())
+    }
+
     /** Cuánto cuesta ir y volver en metro, y a cuál cívica le toca ahora. */
     fun transporte(): JSONObject = JSONObject(ajuste("transporte") ?: "{}")
 
@@ -276,7 +302,7 @@ class BaseDatos private constructor(context: Context) : SQLiteOpenHelper(context
         readableDatabase.rawQuery("SELECT clave, valor FROM ajustes WHERE clave NOT LIKE 'nube_%' AND clave<>'pausa_hasta'", null).use {
             while (it.moveToNext()) ajustes.put(it.getString(0), it.getString(1))
         }
-        if (movimientos.length() == 0 && !ajustes.has("pendientes") && !ajustes.has("fijos") && !ajustes.has("transporte") && !ajustes.has("rubros") && !ajustes.keys().asSequence().any { it.startsWith("saldo") || it.startsWith("deuda") }) return null
+        if (movimientos.length() == 0 && !ajustes.has("pendientes") && !ajustes.has("fijos") && !ajustes.has("transporte") && !ajustes.has("rubros") && !ajustes.has("listas") && !ajustes.has("plan") && !ajustes.keys().asSequence().any { it.startsWith("saldo") || it.startsWith("deuda") }) return null
         return JSONObject().put("formato", 1).put("movimientos", movimientos).put("ajustes", ajustes)
     }
 

@@ -31,6 +31,8 @@ const hora = new Intl.DateTimeFormat('es-CO', { hour: 'numeric', minute: '2-digi
 const SVG = 'http://www.w3.org/2000/svg';
 let mes = new Date(new Date().getFullYear(), new Date().getMonth(), 1);
 let datos = { lista: [], porRevisar: [] };
+let todo = []; // los movimientos de los últimos meses: de aquí salen las comparaciones
+let filtro = 'todo';
 let editando = null;
 let rubroEditor = '';
 let faltaAntes = null;
@@ -178,50 +180,6 @@ function barras(destino, filas) {
   }));
 }
 
-async function pintarGraficas() {
-  const del = mes;
-  const antes = await llamar('movimientos', { desde: new Date(del.getFullYear(), del.getMonth() - 1, 1).getTime(), hasta: del.getTime() });
-  if (del !== mes) return;
-  const esGasto = (m) => m.tipo === 'compra' && cuenta(m) && m.monto > 0;
-  const compras = datos.lista.filter(esGasto);
-  const total = compras.reduce((t, m) => t + m.monto, 0);
-  const previo = antes.lista.filter(esGasto).reduce((t, m) => t + m.monto, 0);
-  $('grMes').textContent = $('mesNombre').textContent;
-  $('grTotal').textContent = pesos.format(total);
-  $('grCompara').textContent = previo
-    ? `${pesos.format(Math.abs(total - previo))} ${total > previo ? 'más' : 'menos'} que el mes anterior (${pesos.format(previo)}).`
-    : 'No hay gastos del mes anterior para comparar.';
-
-  const dias = new Array(new Date(del.getFullYear(), del.getMonth() + 1, 0).getDate()).fill(0);
-  const semana = new Array(7).fill(0);
-  const comercios = new Map();
-  for (const m of compras) {
-    const d = new Date(m.fecha);
-    dias[d.getDate() - 1] += m.monto;
-    semana[d.getDay()] += m.monto;
-    const nombre = (m.comercio || 'Sin comercio').trim();
-    const previo = comercios.get(nombre.toLowerCase()) || [nombre, 0];
-    previo[1] += m.monto;
-    comercios.set(nombre.toLowerCase(), previo);
-  }
-  const max = Math.max(...dias, 1);
-  const nombreDelDia = (i) => `${SEMANA[new Date(del.getFullYear(), del.getMonth(), i + 1).getDay()]} ${i + 1}`;
-  $('grDia').textContent = 'Toca una barra para ver el día.';
-  $('grDias').replaceChildren(...dias.map((v, i) => {
-    const b = el('button', 'columna');
-    b.type = 'button';
-    b.setAttribute('aria-label', `${nombreDelDia(i)}: ${pesos.format(v)}`);
-    const relleno = el('i');
-    relleno.style.height = `${(v / max) * 100}%`;
-    b.append(relleno);
-    b.onclick = () => ($('grDia').textContent = `${nombreDelDia(i)}: ${pesos.format(v)}`);
-    return b;
-  }));
-  barras($('grTop'), dias.map((v, i) => [nombreDelDia(i), v]).filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1]).slice(0, 3));
-  barras($('grComercios'), [...comercios.values()].sort((a, b) => b[1] - a[1]).slice(0, 8));
-  barras($('grSemana'), total ? [1, 2, 3, 4, 5, 6, 0].map((d) => [SEMANA[d], semana[d]]) : []);
-}
-
 const QUE_ES = [
   ['Nu crédito', 'nu', true], ['Nu ahorros / débito', 'nu', false], ['Nequi', 'nequi', false],
   ['Bancolombia', 'bancolombia', false], ['Otra (no es mía)', 'otra', false]
@@ -363,50 +321,11 @@ function pintarPendientes() {
   }));
 }
 
-function pintarDona() {
-  const compras = datos.lista.filter((m) => m.tipo === 'compra' && cuenta(m) && m.monto > 0);
-  if (compras.length < 2) {
-    $('dona').replaceChildren(vacio('Aún hay poco para graficar', 'Con dos compras o más verás en qué se va la plata.'));
-    return;
-  }
-  const porRubro = new Map();
-  for (const m of compras) {
-    const nombre = rubroDeMov(m);
-    const previo = porRubro.get(nombre) || { nombre, total: 0 };
-    previo.total += m.monto;
-    porRubro.set(nombre, previo);
-  }
-  const partes = [...porRubro.values()].sort((a, b) => (a.nombre === 'Otros') - (b.nombre === 'Otros') || b.total - a.total);
-  const total = partes.reduce((t, p) => t + p.total, 0);
-
-  const dibujo = svg('svg', { viewBox: '0 0 42 42', role: 'img', 'aria-label': 'Gastos del mes por rubro' });
-  const leyenda = el('ul', 'leyenda');
-  let inicio = 0;
-  partes.forEach((p) => {
-    const color = colorRubro(p.nombre);
-    const pct = (p.total / total) * 100;
-    // Radio 15.915: la circunferencia mide 100, así cada tramo es su porcentaje.
-    const arco = svg('circle', { cx: 21, cy: 21, r: 15.915, 'stroke-dasharray': `${pct} ${100 - pct}`, 'stroke-dashoffset': -inicio });
-    arco.style.stroke = color;
-    dibujo.append(arco);
-    inicio += pct;
-    const li = el('li');
-    const punto = el('i');
-    punto.style.background = color;
-    li.append(punto, el('span', '', p.nombre), el('b', '', pesos.format(p.total)));
-    li.title = `${p.nombre}: ${pesos.format(p.total)}`;
-    leyenda.append(li);
-  });
-  const caja = el('div', 'dona');
-  caja.append(dibujo, leyenda);
-  $('dona').replaceChildren(caja);
-}
-
 // ---- Rubros: la app pregunta una vez por cada comercio y lo recuerda ----
 const Q = window.Quincena;
 const ETIQUETA_RUBRO = { Comida: 'Comida / domicilios' };
-const COLOR_RUBRO = { 'Gastos fijos': 1, Supermercado: 4, Comida: 2, Transporte: 3, Salud: 7, Hogar: 5, Ocio: 8, Otros: 6 };
-const LIBRES = [1, 5, 7, 3, 8, 2, 4];
+const COLOR_RUBRO = { 'Gastos fijos': 1, Comida: 2, Supermercado: 3, Transporte: 4, Ocio: 5, Hogar: 6, Salud: 8, Otros: 9 };
+const LIBRES = [7, 5, 6, 8, 4, 3, 1, 2];
 const reglas = () => datos.rubros || [];
 const fijosConQ = () => (datos.fijos || []).map((f) => ({ ...f, q: quincenasDe(f) }));
 const rubroDeMov = (m) => Q.rubroDe(m, fijosConQ(), reglas()).rubro;
@@ -512,7 +431,8 @@ function abrirRubro(comercio, actual) {
 // ---- Quincena: cuánto llegó y en qué se fue ----
 const diaCorto = new Intl.DateTimeFormat('es-CO', { day: 'numeric', month: 'short' });
 let quincena = Q.quincenaDe(new Date());
-const conMenos = (v) => `${v < 0 ? '−' : ''}${pesos.format(Math.abs(v))}`;
+// El \u2060 evita que el signo quede solo al final del renglón.
+const conMenos = (v) => `${v < 0 ? '−\u2060' : ''}${pesos.format(Math.abs(v))}`;
 const fechaCorta = (d) => diaCorto.format(d).replace('.', '');
 
 function filaMov(m, { conRubro = false, tarjeta = false, abono = false } = {}) {
@@ -572,8 +492,8 @@ function pintarBloques(res, r) {
   if (res.debito.total + res.efectivo.total) flujo.push(`salió ${pesos.format(res.debito.total + res.efectivo.total)} en compras`);
   if (res.tarjeta.pagado) flujo.push(`${pesos.format(res.tarjeta.pagado)} fue a la tarjeta`);
   $('lqNota').textContent = cuentas.length
-    ? `En esta quincena ${flujo.join(', ')}. Si el banco muestra unos pesos de diferencia no pasa nada; para cuadrar, toca Ajustar en Movimientos.`
-    : 'Todavía no has escrito cuánto tienes. Ve a Movimientos → Ajustar y escribe lo que ves en cada cuenta.';
+    ? `En esta quincena ${flujo.join(', ')}. Si el banco muestra unos pesos de diferencia no pasa nada; para cuadrar, toca Ajustar en Inicio.`
+    : 'Todavía no has escrito cuánto tienes. Ve a Inicio → Ajustar y escribe lo que ves en cada cuenta.';
 
   // 2. Tarjeta de crédito: lo que debes hoy, compras con ella y abonos de la quincena.
   const t = res.tarjeta;
@@ -589,7 +509,7 @@ function pintarBloques(res, r) {
     : filaQuieta('Abonos a la tarjeta', 'Ninguno en esta quincena', 'var(--ingreso)'));
   $('tcFilas').replaceChildren(...filas);
   const cambio = t.comprado - t.pagado;
-  $('tcNota').textContent = (r.debo == null ? 'Escribe cuánto debes en Movimientos → Ajustar para ver la deuda al día. ' : '') +
+  $('tcNota').textContent = (r.debo == null ? 'Escribe cuánto debes en Inicio → Ajustar para ver la deuda al día. ' : '') +
     (t.comprado || t.pagado
       ? `En esta quincena la deuda ${cambio > 0 ? 'subió' : cambio < 0 ? 'bajó' : 'quedó igual'}${cambio ? ` ${pesos.format(Math.abs(cambio))}` : ''}. Los abonos no cuentan como gasto: cada compra ya se contó el día que la hiciste.`
       : 'Sin compras ni abonos con la tarjeta en esta quincena.');
@@ -614,11 +534,10 @@ function filaQuieta(nombre, detalle, color) {
   return d;
 }
 
-async function pintarQuincena() {
+function pintarQuincena() {
   const pedida = quincena;
   const { desde, hasta } = Q.ventana(pedida);
-  const r = await llamar('movimientos', { desde: desde.getTime(), hasta: hasta.getTime() });
-  if (pedida !== quincena) return;
+  const r = { ...datos, lista: todo.filter((m) => m.fecha >= desde && m.fecha < hasta) };
   const fijos = (r.fijos || []).map((f) => ({ ...f, q: quincenasDe(f) }));
   const t = r.transporte || {};
   const res = Q.resumen({ lista: r.lista, fijos, pasajes: pasajesQuincena(t), q: pedida.q, reglas: r.rubros || [] });
@@ -654,7 +573,7 @@ async function pintarQuincena() {
       ? `De ${pesos.format(res.llego)} que te llegó${usado > res.llego ? ' (gastaste más de lo que llegó)' : ''}. Incluye lo comprado con la tarjeta. Toca un rubro para ver el detalle.`
       : 'Sin ingresos en esta quincena: se compara con lo gastado. Toca un rubro para ver el detalle.';
     const tramos = [...partes.map((p) => [p.nombre, p.total, p.color, ''])];
-    if (res.pasajes) tramos.push(['Pasajes por recargar (estimado)', res.pasajes, 'var(--c6)', 'estimado']);
+    if (res.pasajes) tramos.push(['Pasajes por recargar (estimado)', res.pasajes, 'var(--c9)', 'estimado']);
     if (res.llego > usado) tramos.push(['Libre', res.llego - usado, 'var(--gris-suave)', 'libre']);
     $('qBarra').setAttribute('aria-label', tramos.map(([n, v]) => `${n}: ${pesos.format(v)}`).join(', '));
     $('qBarra').replaceChildren(...tramos.map(([n, v, color, clase]) => {
@@ -674,7 +593,7 @@ async function pintarQuincena() {
         ? `Estimado con tu tarifa: ${pesos.format(res.pasajesEstimado)}. Ya recargaste ${pesos.format(res.recargado)} (está en Transporte)${res.pasajes ? `; faltan ${pesos.format(res.pasajes)}.` : ', así que no se resta nada más.'}`
         : `Calculado con tu tarifa: ida y vuelta, ${t.dias || 0} días por semana, dos semanas. Cuando recargues la cívica, la recarga se descuenta de aquí.`;
       if (res.pasajes) {
-        filas.push(rubroPlegable('Pasajes por recargar', 'var(--c6)', res.pasajes, base, 'estimado', el('p', 'nota', nota)));
+        filas.push(rubroPlegable('Pasajes por recargar', 'var(--c9)', res.pasajes, base, 'estimado', el('p', 'nota', nota)));
         filas[filas.length - 1].classList.add('estimado');
       } else {
         filas.push(filaQuieta('Pasajes cubiertos', nota, 'var(--c3)'));
@@ -710,17 +629,27 @@ async function pintarQuincena() {
       : fila('Pasajes', `${pesos.format(res.pasajesEstimado)} estimado · recargaste ${pesos.format(res.recargado)}`, '✓ Cubiertos', 'pagado'));
   }
   $('qFijos').replaceChildren(...(filasFijos.length ? filasFijos
-    : [el('li', 'nota', `No tienes gastos fijos con la quincena del ${pedida.q}. Agrégalos en Movimientos → Gastos fijos.`)]));
+    : [el('li', 'nota', `No tienes gastos fijos con la quincena del ${pedida.q}. Agrégalos en Inicio → Gastos fijos.`)]));
 }
 
 function moverQuincena(paso) {
   quincena = Q.mover(quincena, paso);
-  pintarQuincena().catch(() => {});
+  cargar();
 }
 
+// Una sola lectura para todas las pantallas: desde seis meses antes de lo que estás mirando hasta hoy.
+let pedido = 0;
 async function cargar() {
-  const hasta = new Date(mes.getFullYear(), mes.getMonth() + 1, 1);
-  datos = await llamar('movimientos', { desde: mes.getTime(), hasta: hasta.getTime() });
+  const este = ++pedido;
+  const hoy = new Date();
+  const v = Q.ventana(quincena);
+  const base = new Date(Math.min(mes, hoy));
+  const desde = Math.min(new Date(base.getFullYear(), base.getMonth() - 6, 1), v.desde);
+  const finMes = new Date(mes.getFullYear(), mes.getMonth() + 1, 1);
+  const r = await llamar('movimientos', { desde, hasta: Math.max(finMes, v.hasta, hoy.getTime() + 864e5) });
+  if (este !== pedido) return;
+  todo = r.lista;
+  datos = { ...r, lista: todo.filter((m) => m.fecha >= mes && m.fecha < finMes) };
   const nombre = mes.toLocaleDateString('es-CO', { month: 'long', year: 'numeric' });
   $('mesNombre').textContent = nombre[0].toUpperCase() + nombre.slice(1);
   const gastos = suma('compra');
@@ -751,22 +680,45 @@ async function cargar() {
   pintarRubrosNuevos();
   pintarMisRubros();
   pintarTransporte();
-  pintarGraficas().catch(() => {});
-  pintarQuincena().catch(() => {});
-  pintarDona();
-  pintarLista($('lista'), datos.lista,
-    ['Sin movimientos este mes', 'Cuando tu banco avise una compra, aparece aquí sola.'], { totales: true });
-  pintarLista($('listaRevisar'), datos.porRevisar,
-    ['Todo al día', 'No hay nada por revisar.'], { conMotivo: true });
-  $('nRevisar').textContent = datos.porRevisar.length;
-  $('nRevisar').hidden = !datos.porRevisar.length;
+  pintarInicio();
+  pintarMes();
+  pintarQuincena();
+  pintarCompras();
+  pintarFiltrada();
+  for (const id of ['nRevisar', 'globoRevisar']) {
+    $(id).textContent = datos.porRevisar.length;
+    $(id).hidden = !datos.porRevisar.length;
+  }
+}
+
+// La lista de Movimientos con el filtro y la búsqueda. Al buscar se mira en todos los meses leídos.
+const FILTROS = {
+  todo: () => true,
+  compra: (m) => m.tipo === 'compra' && !m.duplicado_de,
+  ingreso: (m) => m.tipo === 'ingreso' && !m.duplicado_de,
+  tarjeta: (m) => !m.duplicado_de && ((m.tipo === 'compra' && m.esCredito) || m.tipo === 'pago_tarjeta')
+};
+function pintarFiltrada() {
+  const texto = Q.clave($('buscar').value);
+  const revisar = filtro === 'revisar';
+  let lista = revisar ? datos.porRevisar : (texto ? todo : datos.lista).filter(FILTROS[filtro]);
+  if (texto) lista = lista.filter((m) => Q.clave([m.comercio, m.titulo, m.nota, m.tipo === 'compra' ? rubroDeMov(m) : ''].join(' ')).includes(texto));
+  for (const b of $('filtros').children) b.setAttribute('aria-pressed', String(b.dataset.filtro === filtro));
+  const gastos = lista.filter((m) => m.tipo === 'compra' && cuenta(m)).reduce((t, m) => t + (m.monto || 0), 0);
+  $('listaNota').hidden = !texto && !revisar;
+  $('listaNota').textContent = texto
+    ? `${veces(lista.length, 'movimiento', 'movimientos')} en los últimos meses${gastos ? `, ${pesos.format(gastos)} en gastos` : ''}.`
+    : 'No estoy seguro de estos. Toca uno para corregirlo.';
+  pintarLista($('lista'), lista, revisar ? ['Todo al día', 'No hay nada por revisar.']
+    : texto ? ['No encontré nada', 'Prueba con otra palabra o con menos letras.']
+      : filtro !== 'todo' ? ['Nada con este filtro', 'Toca Todo para ver el mes completo.']
+        : ['Sin movimientos este mes', 'Cuando tu banco avise una compra, aparece aquí sola.'], { totales: !revisar, conMotivo: revisar });
 }
 
 let pausaHasta = 0;
 
 async function estado() {
   const e = await llamar('estado');
-  $('version').textContent = `v${e.version}`;
   if (!hayNueva && $('versionActual')) $('versionActual').textContent = e.version;
   $('p-acceso').classList.toggle('listo', e.acceso);
   $('p-restringido').hidden = e.acceso || e.android < 33;
@@ -821,11 +773,12 @@ function editar(m) {
   $('editor').showModal();
 }
 
-const TITULOS = { movimientos: 'Finanzas', graficas: 'Gráficas', revisar: 'Por revisar', ajustes: 'Ajustes' };
+const TITULOS = { inicio: 'Finanzas', movimientos: 'Movimientos', graficas: 'Análisis', compras: 'Compras', ajustes: 'Ajustes' };
 
 function ver(vista) {
   for (const s of document.querySelectorAll('main > section')) s.hidden = s.id !== `v-${vista}`;
   for (const b of document.querySelectorAll('nav button')) b.classList.toggle('activa', b.dataset.vista === vista);
+  $('irAjustes').classList.toggle('activa', vista === 'ajustes');
   $('tituloVista').textContent = TITULOS[vista];
   window.scrollTo(0, 0);
 }
@@ -924,6 +877,9 @@ async function iniciar() {
   };
   // Tocar fuera de la hoja la cierra.
   $('editor').onclick = (ev) => { if (ev.target === $('editor')) $('editor').close(); };
+  iniciarVistas();
+  for (const b of $('filtros').children) b.onclick = () => { filtro = b.dataset.filtro; pintarFiltrada(); };
+  $('buscar').oninput = pintarFiltrada;
   $('mesAntes').onclick = () => { mes = new Date(mes.getFullYear(), mes.getMonth() - 1, 1); cargar(); };
   $('mesDespues').onclick = () => { mes = new Date(mes.getFullYear(), mes.getMonth() + 1, 1); cargar(); };
 

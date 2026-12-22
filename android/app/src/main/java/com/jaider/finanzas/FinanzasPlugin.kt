@@ -291,6 +291,8 @@ class FinanzasPlugin : Plugin() {
             })
             put("transporte", base.transporte())
             put("rubros", base.rubros())
+            put("listas", base.listas())
+            put("plan", base.plan())
             put("saldos", JSObject().also { o -> cuentas.saldos.forEach { (c, v) -> o.put(c, v) } })
         })
     }
@@ -349,6 +351,22 @@ class FinanzasPlugin : Plugin() {
         val comercio = call.getString("comercio")?.trim().orEmpty()
         if (Rubros.clave(comercio).isEmpty()) return call.reject("Falta el comercio")
         base.guardarRubro(comercio, call.getString("rubro")?.trim().orEmpty())
+        Nube.pronto(context)
+        call.resolve()
+    }
+
+    @PluginMethod
+    fun guardarListas(call: PluginCall) {
+        val listas = call.getArray("listas") ?: return call.reject("Faltan las listas")
+        base.guardarAjuste("listas", listas.toString())
+        Nube.pronto(context)
+        call.resolve()
+    }
+
+    @PluginMethod
+    fun guardarPlan(call: PluginCall) {
+        val plan = call.getObject("plan") ?: return call.reject("Falta el plan")
+        base.guardarAjuste("plan", plan.toString())
         Nube.pronto(context)
         call.resolve()
     }
