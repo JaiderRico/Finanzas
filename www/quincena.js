@@ -147,6 +147,8 @@
   // Devuelve { rubro, fijo, origen } para una compra. fijo es el índice del gasto fijo con el que coincide.
   // origen: 'fijo', 'aprendido', 'factura', 'palabra' o '' (no se supo: va a Otros y se puede preguntar).
   function rubroDe(m, fijos, reglas) {
+    // El rubro de esa sola compra manda sobre todo lo demás.
+    if (m.rubro_propio) return { rubro: nombreRubro(m.rubro_propio), fijo: -1, origen: 'propio' };
     const t = textoDe(m);
     const i = (fijos || []).findIndex((f) => clavesFijo(f).some((c) => t.includes(c)));
     if (i >= 0) return { rubro: 'Gastos fijos', fijo: i, origen: 'fijo' };

@@ -342,7 +342,7 @@ function colorRubro(nombre) {
 
 // Los rubros para elegir: los de siempre y los que ya inventaste.
 function rubrosElegibles() {
-  const propios = reglas().map((r) => r.rubro).filter((r) => r && !Q.RUBROS.includes(r));
+  const propios = [...reglas().map((r) => r.rubro), ...(datos.lista || []).map((m) => m.rubro_propio)].filter((r) => r && !Q.RUBROS.includes(r));
   return [...Q.RUBROS, ...new Set(propios)];
 }
 
@@ -772,14 +772,19 @@ function editar(m) {
   $('edCredito').checked = !!m.esCredito;
   const comercio = (m.comercio || '').trim();
   $('edRubroFila').hidden = m.tipo !== 'compra' || !comercio;
-  const aprendido = Q.rubroDe(m, [], reglas());
+  const aprendido = Q.rubroDe({ ...m, rubro_propio: null }, [], reglas());
   rubroEditor = aprendido.origen === 'aprendido' ? aprendido.rubro : '';
   $('edRubro').replaceChildren(
-    new Option(`Automático (${rubroDeMov(m)})`, ''),
+    new Option(`Automático (${rubroDeMov({ ...m, rubro_propio: null })})`, ''),
     ...rubrosElegibles().map((r) => new Option(ETIQUETA_RUBRO[r] || r, r)),
     new Option('Otro rubro…', '__otro')
   );
   $('edRubro').value = rubroEditor;
+  $('edPropioFila').hidden = m.tipo !== 'compra';
+  const propio = m.rubro_propio || '';
+  $('edPropio').replaceChildren(new Option('Lo mismo que siempre', ''),
+    ...[...new Set([...rubrosElegibles(), propio])].filter(Boolean).map((r) => new Option(ETIQUETA_RUBRO[r] || r, r)));
+  $('edPropio').value = propio;
   $('edDupFila').hidden = !m.duplicado_de;
   $('editor').showModal();
 }
@@ -1077,6 +1082,7 @@ async function iniciar() {
       nota: $('edNota').value.trim(),
       noDuplicado: $('edNoDup').checked,
       pendiente: Number($('edPendiente').value) || 0,
+      rubroPropio: $('edTipo').value === 'compra' ? $('edPropio').value : '',
       // Solo se guarda si la cambiaste; si no, se sigue deduciendo del aviso.
       ...($('edCredito').checked !== !!editando.esCredito && { credito: $('edCredito').checked })
     });

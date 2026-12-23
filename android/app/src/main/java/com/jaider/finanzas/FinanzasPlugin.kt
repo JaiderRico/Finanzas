@@ -312,6 +312,7 @@ class FinanzasPlugin : Plugin() {
             put("corregido", 1)
             if (call.getBoolean("noDuplicado", false) == true) putNull("duplicado_de")
             call.getBoolean("credito")?.let { put("credito", if (it) 1 else 0) }
+            if (call.data.has("rubroPropio")) put("rubro_propio", Rubros.nombre(call.getString("rubroPropio").orEmpty()).ifEmpty { null })
         }
         base.writableDatabase.update("movimientos", v, "id=?", arrayOf(id.toString()))
         // Si este movimiento era el pago de un gasto pendiente, ese pendiente se cierra.

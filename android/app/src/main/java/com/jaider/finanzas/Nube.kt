@@ -123,7 +123,7 @@ object Nube {
         )
     }
 
-    private fun aplicar(context: Context, cmd: JSONObject): String {
+    internal fun aplicar(context: Context, cmd: JSONObject): String {
         val base = BaseDatos.de(context)
         return when (cmd.optString("tipo")) {
             "factura" -> "${Factura.importar(context, cmd.toString())} (${cmd.optString("comercio")})"
@@ -131,7 +131,7 @@ object Nube {
                 val monto = cmd.optLong("monto", 0)
                 require(monto > 0) { "Falta el valor" }
                 val tipo = if (cmd.optString("clase") == "ingreso") Clasificador.INGRESO else Clasificador.COMPRA
-                base.anotar(tipo, monto, cmd.optString("comercio"), System.currentTimeMillis(), Fijos.marca(cmd.optString("quincena")))
+                base.anotar(tipo, monto, cmd.optString("comercio"), Cambios.fechaDe(cmd), Fijos.marca(cmd.optString("quincena")))
                 "${if (tipo == Clasificador.INGRESO) "Ingreso" else "Gasto"} anotado: $monto"
             }
             "pendiente" -> {
@@ -150,6 +150,14 @@ object Nube {
                 base.guardarFijo(nombre, monto, q)
                 "Gasto fijo guardado: $nombre, $monto, con la quincena del ${q.joinToString(" y ")}"
             }
+            "corregir" -> Cambios.corregir(base, cmd)
+            "borrar" -> Cambios.borrar(base, cmd)
+            "dividir" -> Cambios.dividir(base, cmd)
+            "deshacer" -> Cambios.deshacer(base, cmd)
+            "borrar_fijo" -> {
+                require(base.quitarFijo(cmd.optString("nombre"))) { "No encontré ese gasto fijo" }
+                "Gasto fijo quitado: ${cmd.optString("nombre")}"
+            }
             "transporte" -> {
                 val actual = base.transporte()
                 val usa = cmd.optString("usa", actual.optString("usa", "estudiantil"))
@@ -164,8 +172,9 @@ object Nube {
             "rubro" -> {
                 val comercio = cmd.optString("comercio").trim()
                 val rubro = cmd.optString("rubro").trim()
-                require(Rubros.clave(comercio).isNotEmpty() && rubro.isNotEmpty()) { "Falta el comercio o el rubro" }
-                "Rubro aprendido: $comercio → ${base.guardarRubro(comercio, rubro)}"
+                require(Rubros.clave(comercio).isNotEmpty() && cmd.has("rubro")) { "Falta el comercio o el rubro" }
+                val quedo = base.guardarRubro(comercio, rubro)
+                if (rubro.isEmpty()) "Rubro olvidado: $comercio" else "Rubro aprendido: $comercio → $quedo"
             }
             "lista" -> {
                 val lista = cmd.optString("lista").trim().ifEmpty { "Mercado" }.take(30)
@@ -202,7 +211,7 @@ object Nube {
     }
 
     /** El resumen que lee Claude. */
-    private fun estado(context: Context, registro: JSONArray): JSONObject {
+    internal fun estado(context: Context, registro: JSONArray): JSONObject {
         val base = BaseDatos.de(context)
         val formato = SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.US)
         val cuentas = base.cuentas()
@@ -212,9 +221,12 @@ object Nube {
             val m = lista.getJSONObject(i)
             if (!m.isNull("duplicado_de") || m.optInt("prueba") == 1) continue
             movimientos.put(
-                JSONObject().put("fecha", formato.format(Date(m.getLong("fecha"))))
+                // «id», «aviso» y «cuenta» son para que Claude entienda qué pasó y corrija el movimiento correcto.
+                JSONObject().put("id", m.getLong("id")).put("fecha", formato.format(Date(m.getLong("fecha"))))
                     .put("monto", m.opt("monto")).put("tipo", m.getString("tipo"))
                     .put("comercio", m.opt("comercio")).put("nota", m.opt("nota")).put("quincena", m.opt("quincena"))
+                    .put("rubro", m.opt("rubro_propio")).put("cuenta", base.cuentaDe(m))
+                    .put("aviso", "${m.optString("titulo")}. ${m.optString("texto")}".take(200))
                     .put("credito", m.optBoolean("esCredito")).put("revisar", m.optInt("revisar") == 1)
             )
         }
@@ -231,6 +243,7 @@ object Nube {
             .put("rubros", base.rubros())
             .put("listas", base.listas())
             .put("plan", base.plan())
+            .put("saldosDesde", base.saldosDesde())
             .put("claudeLog", registro)
     }
 

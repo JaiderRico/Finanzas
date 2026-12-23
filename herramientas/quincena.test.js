@@ -59,6 +59,15 @@ test('resumen de la quincena', () => {
   assert.deepStrictEqual(r.rubros.map((g) => g.nombre), ['Gastos fijos', 'Comida']);
 });
 
+test('el rubro de una sola compra manda', () => {
+  const reglas = Q.ponerRegla([], 'Tienda Demo', 'Ocio');
+  const fijos = [{ nombre: 'Internet', monto: 1500, q: [15] }];
+  assert.deepStrictEqual(Q.rubroDe({ comercio: 'Tienda Demo', rubro_propio: 'hogar' }, fijos, reglas), { rubro: 'Hogar', fijo: -1, origen: 'propio' });
+  assert.strictEqual(Q.rubroDe({ comercio: 'Internet', monto: 1500, rubro_propio: 'Estudio' }, fijos, reglas).rubro, 'Estudio');
+  assert.strictEqual(Q.rubroDe({ comercio: 'Tienda Demo', rubro_propio: null }, fijos, reglas).rubro, 'Ocio');
+  assert.deepStrictEqual(Q.sinRubro([{ tipo: 'compra', monto: 5, comercio: 'Raro', rubro_propio: 'Hogar' }], [], []), []);
+});
+
 test('rubros aprendidos', () => {
   let reglas = Q.ponerRegla([], 'Comercial Inventada 7', 'supermercado');
   assert.deepStrictEqual(reglas, [{ comercio: 'Comercial Inventada 7', rubro: 'Supermercado' }]);

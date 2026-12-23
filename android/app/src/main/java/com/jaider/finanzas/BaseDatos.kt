@@ -8,7 +8,7 @@ import android.database.sqlite.SQLiteOpenHelper
 import org.json.JSONArray
 import org.json.JSONObject
 
-class BaseDatos private constructor(context: Context) : SQLiteOpenHelper(context, "finanzas.db", null, 3) {
+class BaseDatos private constructor(context: Context) : SQLiteOpenHelper(context, "finanzas.db", null, 4) {
 
     companion object {
         @Volatile
@@ -36,6 +36,7 @@ class BaseDatos private constructor(context: Context) : SQLiteOpenHelper(context
                 duplicado_de INTEGER,
                 credito INTEGER,
                 quincena TEXT,
+                rubro_propio TEXT,
                 huella TEXT NOT NULL UNIQUE)"""
         )
         db.execSQL("CREATE INDEX idx_mov_fecha ON movimientos(fecha)")
@@ -47,6 +48,8 @@ class BaseDatos private constructor(context: Context) : SQLiteOpenHelper(context
         if (anterior < 2) db.execSQL("ALTER TABLE movimientos ADD COLUMN credito INTEGER")
         // quincena: "2025-01-15" o "2025-01-30" = es el pago de esa quincena; "no" = dijiste que no; null = sin marcar.
         if (anterior < 3) db.execSQL("ALTER TABLE movimientos ADD COLUMN quincena TEXT")
+        // rubro_propio: el rubro de esa sola compra; null = el del comercio.
+        if (anterior < 4) db.execSQL("ALTER TABLE movimientos ADD COLUMN rubro_propio TEXT")
     }
 
     fun ajuste(clave: String): String? =
@@ -110,7 +113,47 @@ class BaseDatos private constructor(context: Context) : SQLiteOpenHelper(context
             lista
         }
 
-    private fun textoCompleto(id: Long): String = avisos(id).joinToString(". ") { it.second }
+    fun textoCompleto(id: Long): String = avisos(id).joinToString(". ") { it.second }
+
+    fun movimiento(id: Long): JSONObject? =
+        readableDatabase.rawQuery("SELECT * FROM movimientos WHERE id=?", arrayOf(id.toString())).use { aJson(it) }.optJSONObject(0)
+
+    /** Los otros avisos del mismo pago. */
+    fun repetidosDe(id: Long): JSONArray =
+        readableDatabase.rawQuery("SELECT * FROM movimientos WHERE duplicado_de=?", arrayOf(id.toString())).use { aJson(it) }
+
+    fun esCredito(m: JSONObject): Boolean =
+        if (m.isNull("credito")) Saldo.esCredito(textoCompleto(m.getLong("id")), tarjetasCredito()) else m.getLong("credito") == 1L
+
+    fun cuentaDe(m: JSONObject): String = cuentaDe(avisos(m.getLong("id")), m.getString("tipo"))
+
+    /** Paquete y texto con los que otra fila saldría de la misma cuenta que [m]: los del banco, si avisó. */
+    fun avisoConTarjeta(id: Long, m: JSONObject): Pair<String, String> {
+        val suyos = avisos(id)
+        val banco = suyos.firstOrNull { it.first != Clasificador.PAQUETE_WALLET && it.first != Factura.PAQUETE && it.first != "manual" }
+        return if (banco == null || m.getString("paquete") == banco.first) m.getString("paquete") to m.getString("texto")
+        else banco.first to banco.second
+    }
+
+    /** Pone una fila completa (como salió de [movimiento]), reemplazando la que tenga ese id. */
+    fun ponerFila(o: JSONObject) {
+        val v = ContentValues()
+        for (k in o.keys()) when {
+            o.isNull(k) -> v.putNull(k)
+            o.get(k) is Number -> v.put(k, o.getLong(k))
+            else -> v.put(k, o.getString(k))
+        }
+        writableDatabase.insertWithOnConflict("movimientos", null, v, SQLiteDatabase.CONFLICT_REPLACE)
+    }
+
+    /** Quita un gasto fijo por su nombre exacto (sin importar mayúsculas). */
+    fun quitarFijo(nombre: String): Boolean {
+        val lista = fijos()
+        val i = (0 until lista.length()).firstOrNull { lista.getJSONObject(it).getString("nombre").equals(nombre.trim(), ignoreCase = true) } ?: return false
+        lista.remove(i)
+        guardarAjuste("fijos", lista.toString())
+        return true
+    }
 
     /** Pone en cada movimiento si se pagó con crédito. */
     fun marcarCredito(lista: JSONArray): JSONArray {
@@ -126,6 +169,15 @@ class BaseDatos private constructor(context: Context) : SQLiteOpenHelper(context
 
     /** Nu descuenta el 4x1000 de cada salida de la cuenta, sin avisar. Viene activo; se apaga en Ajustes. */
     fun cobraCuatroPorMil(): Boolean = ajuste("gmf_nu") != "0"
+
+    /** Cuándo escribiste cada saldo y la deuda: los movimientos anteriores ya no los cambian. */
+    fun saldosDesde(): JSONObject {
+        val f = java.text.SimpleDateFormat("yyyy-MM-dd HH:mm", java.util.Locale.US)
+        val o = JSONObject()
+        for ((nombre, clave) in Saldo.CUENTAS.map { it to "saldo_${it}_fecha" } + ("debo" to "deuda_fecha"))
+            ajuste(clave)?.toLongOrNull()?.let { o.put(nombre, f.format(java.util.Date(it))) }
+        return o
+    }
 
     class Cuentas(val saldos: Map<String, Long>, val debo: Long?) {
         val tengo: Long? get() = if (saldos.isEmpty()) null else saldos.values.sum()

@@ -149,6 +149,8 @@ object Clasificador {
             val importante = COMPRA_CLARA.containsMatchIn(t) || PAGO_TC.containsMatchIn(t)
             return r(OTRO, importante, if (importante) "No encontré el valor" else "Aviso sin valor")
         }
+        // "Llévate algo… Cuota $0" es publicidad: por cero pesos no pasó nada.
+        if (monto == 0L) return r(OTRO, false, "Aviso en cero")
         if (DICE_DEVOLUCION.containsMatchIn(t)) {
             return if (DEVOLUCION_EN_CAMINO.containsMatchIn(t)) r(OTRO, false, "Devolución en camino")
             else r(DEVOLUCION, false, "Devolución de una compra")

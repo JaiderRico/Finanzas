@@ -27,6 +27,12 @@ class ClasificadorTest {
         assertNull(Clasificador.extraerMonto("Tu tarjeta ••1234 está lista"))
     }
 
+    @Test fun publicidadEnCeroNoEsCompra() {
+        val r = c("Llévate un detalle en Tienda Demo. Cuota $0")
+        assertEquals(OTRO, r.tipo); assertFalse(r.revisar)
+        assertEquals(COMPRA, c("Compraste $10 en Tienda Demo").tipo)
+    }
+
     @Test fun compra() {
         val r = c("Tu compra en RAPPI COLOMBIA por $25.000 fue aprobada")
         assertEquals(COMPRA, r.tipo); assertEquals(25000L, r.monto); assertEquals("RAPPI COLOMBIA", r.comercio); assertFalse(r.revisar)
