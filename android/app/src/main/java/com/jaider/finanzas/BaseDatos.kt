@@ -8,7 +8,7 @@ import android.database.sqlite.SQLiteOpenHelper
 import org.json.JSONArray
 import org.json.JSONObject
 
-class BaseDatos private constructor(context: Context) : SQLiteOpenHelper(context, "finanzas.db", null, 2) {
+class BaseDatos private constructor(context: Context) : SQLiteOpenHelper(context, "finanzas.db", null, 3) {
 
     companion object {
         @Volatile
@@ -35,6 +35,7 @@ class BaseDatos private constructor(context: Context) : SQLiteOpenHelper(context
                 prueba INTEGER NOT NULL DEFAULT 0,
                 duplicado_de INTEGER,
                 credito INTEGER,
+                quincena TEXT,
                 huella TEXT NOT NULL UNIQUE)"""
         )
         db.execSQL("CREATE INDEX idx_mov_fecha ON movimientos(fecha)")
@@ -44,6 +45,8 @@ class BaseDatos private constructor(context: Context) : SQLiteOpenHelper(context
     override fun onUpgrade(db: SQLiteDatabase, anterior: Int, nueva: Int) {
         // credito: null = se deduce del texto; 0/1 = lo marcaste tú.
         if (anterior < 2) db.execSQL("ALTER TABLE movimientos ADD COLUMN credito INTEGER")
+        // quincena: "2025-01-15" o "2025-01-30" = es el pago de esa quincena; "no" = dijiste que no; null = sin marcar.
+        if (anterior < 3) db.execSQL("ALTER TABLE movimientos ADD COLUMN quincena TEXT")
     }
 
     fun ajuste(clave: String): String? =
@@ -286,13 +289,20 @@ class BaseDatos private constructor(context: Context) : SQLiteOpenHelper(context
     }
 
     /** Ingreso o gasto que ningún banco avisa. */
-    fun anotar(tipo: String, monto: Long, nombre: String, fecha: Long) {
+    fun anotar(tipo: String, monto: Long, nombre: String, fecha: Long, quincena: String? = null) {
         val v = ContentValues().apply {
             put("paquete", "manual"); put("titulo", nombre.ifEmpty { "Anotado a mano" }); put("texto", "Anotado a mano")
             put("fecha", fecha); put("monto", monto); put("tipo", tipo); put("comercio", nombre.ifEmpty { null })
             put("corregido", 1); put("credito", 0); put("huella", "manual|$fecha|$monto|$nombre")
+            if (tipo == Clasificador.INGRESO) put("quincena", quincena)
         }
         writableDatabase.insert("movimientos", null, v)
+    }
+
+    /** Dice de cuál quincena es un ingreso («no» = de ninguna, null = sin marcar). */
+    fun marcarQuincena(id: Long, quincena: String?) {
+        val v = ContentValues().apply { put("quincena", quincena) }
+        writableDatabase.update("movimientos", v, "id=?", arrayOf(id.toString()))
     }
 
     /** Todo lo guardado, menos el código de Drive. Null si todavía no hay nada. */

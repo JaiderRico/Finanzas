@@ -1,16 +1,13 @@
-## Finanzas 1.18.0 — Diseño nuevo, análisis y consejo de compra
+## Finanzas 1.19.0 — Marca tu quincena y mira cuánto puedes gastar por día
 
-- **Inicio nuevo.** Arriba ves cuánto puedes gastar hoy. Sale de lo que tienes en cuentas menos lo que ya tiene dueño: fijos sin pagar, pasajes, pendientes, el abono a la tarjeta y lo que no quieras tocar. Toca «De dónde sale» para ver la cuenta completa.
-- **Mi plan.** Ahí escribes cuánto te llega por quincena, cuándo te vuelven a pagar, cuánto abonas a la tarjeta y cuánto quieres dejar guardado. Mientras no pongas el abono, la deuda de la tarjeta no se resta y la app te lo avisa.
-- **¿Lo compro?** En Compras escribes qué es y cuánto vale, y te responde Cómpralo, Espera o No lo compres, con las razones y desde qué fecha te alcanza.
-- **Listas de compra.** Escribe «2 leche 4500» y queda con cantidad y precio. Te suma el total, te dice si te alcanza y te propone productos de tus facturas con el último precio. En Deseos, cada cosa dice si ya puedes comprarla.
-- **Análisis por mes.** Gasto acumulado contra el mes anterior, calendario de gasto, en qué se fue por rubro, ingresos y gastos mes a mes, promedios y para dónde vas si sigues así. Las comparaciones salen cuando haya un mes completo de datos.
-- **Lo que veo en tus gastos.** Rubros que subieron, compras pequeñas que se acumulan, comercios que más pesan y dónde recortar.
-- **Topes por rubro.** Abre un rubro en Análisis, toca Poner tope y te avisa al acercarte.
-- **Movimientos con buscador y filtros.** «Por revisar» ahora es un filtro de ahí. Ajustes pasó al botón de arriba a la derecha.
+- **Marca de cuál quincena es un ingreso.** Toca el ingreso en Movimientos y elige «Quincena del 15» o «Quincena del 30», con su mes. También sale al Anotar un ingreso a mano.
+- **La app te pregunta.** Cuando entra un ingreso que parece tu pago, en Inicio sale «¿Este ingreso es tu quincena?» y respondes con un toque.
+- **Si te pagan antes, la cuenta cambia ese día.** Por ejemplo, si la del 30 llega el 23, desde el 23 ya estás en esa quincena y el promedio va hasta el 15 siguiente. Si llega tarde, cuenta en la que le toca.
+- **Promedio por día.** En Inicio ves cuánto puedes gastar en promedio cada día, cuántos días faltan y cuándo es la próxima quincena. También sale en Análisis → Por quincena.
+- El promedio sale de lo que tienes en cuentas menos los fijos sin pagar, los pasajes, los pendientes, el abono a la tarjeta y lo que no quieras tocar.
 
 ### Para Claude (Drive)
-El estado trae ahora `listas` y `plan`. Orden nueva: `{"tipo":"lista","lista":"Mercado","items":[{"nombre":"Leche","cantidad":2,"precio":4500}]}`. Solo funciona desde la 1.18.0.
+Cada ingreso del estado trae `quincena` («2025-01-15», «2025-01-30», «no» o vacío). La orden `movimiento` con `clase` «ingreso» acepta ese mismo campo `quincena`. Solo funciona desde la 1.19.0.
 
 ### Cómo aplicarlo
 Actualiza desde el aviso que sale en la app, o instala este APK encima. Tus datos se conservan. No hay que hacer nada en Termux ni activar permisos.

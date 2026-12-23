@@ -59,29 +59,31 @@
   function ingresoQuincena(lista, plan, hoy) {
     if (plan && plan.ingreso > 0) return plan.ingreso;
     const vals = [];
-    for (let i = 0, q = Q.quincenaDe(hoy); i < 4; i++, q = Q.mover(q, -1)) {
-      const { desde, hasta } = Q.ventana(q);
-      const v = suma(lista.filter((m) => esIngreso(m) && m.fecha >= desde.getTime() && m.fecha < hasta.getTime()));
+    for (let i = 0, q = Q.vigente(lista, hoy); i < 4; i++, q = Q.mover(q, -1)) {
+      // Si marcaste el pago, cuenta solo ese: un regalo no sube lo que ganas.
+      const v = suma(Q.marcados(lista, q)) || suma(Q.movimientosDe(lista, q).filter((m) => esIngreso(m) && m.quincena !== 'no'));
       if (v) vals.push(v);
     }
     return vals.length ? Math.round(vals.reduce((a, b) => a + b, 0) / vals.length) : null;
   }
 
   // Cuándo te vuelve a llegar plata: la fecha que escribiste, si no ha pasado, o el inicio de la otra quincena.
-  function proximoPago(plan, hoy) {
+  // vigente: la quincena que ya te pagaron, que puede ir adelante del calendario.
+  function proximoPago(plan, hoy, vigente = Q.quincenaDe(hoy)) {
     const p = /^(\d{4})-(\d{2})-(\d{2})$/.exec((plan && plan.proximo) || '');
     if (p) {
       const d = new Date(+p[1], +p[2] - 1, +p[3]);
       const falta = diasEntre(hoy, d);
-      if (falta > 0 && falta <= 45) return d;
+      // Una fecha escrita para la quincena que ya llegó antes de tiempo no sirve.
+      if (falta > 0 && falta <= 45 && d > Q.ventana(vigente).desde) return d;
     }
-    return Q.ventana(Q.mover(Q.quincenaDe(hoy), 1)).desde;
+    return Q.ventana(Q.mover(vigente, 1)).desde;
   }
 
   // Lo que de verdad puedes gastar: lo que hay en cuentas menos todo lo que ya tiene dueño.
-  function disponible({ tengo, debo, res, pendientes, plan, hoy, deHoy }) {
+  function disponible({ tengo, debo, res, pendientes, plan, hoy, deHoy, vigente }) {
     plan = plan || {};
-    const pago = proximoPago(plan, hoy);
+    const pago = proximoPago(plan, hoy, vigente);
     const dias = Math.max(1, diasEntre(hoy, pago));
     const abono = Math.max(0, (plan.abono || 0) - res.tarjeta.pagado);
     const partes = {

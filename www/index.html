@@ -54,6 +54,12 @@
         <p id="heroRotulo">Hoy puedes gastar</p>
         <div id="heroCifra" class="heroCifra">—</div>
         <p id="heroNota"></p>
+        <dl id="heroPromedio" class="heroPromedio" hidden>
+          <div><dt>Promedio por día</dt><dd id="hpDia"></dd></div>
+          <div><dt>Faltan</dt><dd id="hpDias"></dd></div>
+          <div><dt>Próxima quincena</dt><dd id="hpFecha"></dd></div>
+        </dl>
+        <p id="heroQuincena"></p>
         <div id="heroTira" class="tira" role="img"></div>
         <div id="heroExtremos" class="extremos"><span></span><span></span></div>
         <details id="heroCuenta">
@@ -62,6 +68,8 @@
           <button type="button" id="abrirPlan">Cambiar mi plan</button>
         </details>
       </div>
+
+      <div id="quincenaNueva"></div>
 
       <div class="tarjeta cuentas">
         <div class="par">
@@ -184,6 +192,7 @@
           <div class="chip gasto"><small>Gastado</small><b id="qGastado"></b></div>
           <div class="chip pago"><small>Falta pagar</small><b id="qFalta"></b></div>
         </div>
+        <p id="qDiario" class="nota" hidden></p>
         <p id="qNota" class="nota cuenta-libre"></p>
       </div>
       <h2 class="encabezado">Tu plata, separada</h2>
@@ -410,6 +419,7 @@
       <pre id="edOriginal"></pre>
       <label>Tipo<select id="edTipo"></select></label>
       <label>Valor<input id="edMonto" type="number" inputmode="numeric" min="0" step="1"></label>
+      <label id="edQuincenaFila">¿De cuál quincena es este ingreso?<select id="edQuincena"></select></label>
       <label>Comercio<input id="edComercio"></label>
       <label>Nota<input id="edNota"></label>
       <label id="edRubroFila">Todo lo de este comercio va en<select id="edRubro"></select></label>
@@ -461,6 +471,7 @@
       <label>Tipo<select id="nuTipo"><option value="ingreso">Ingreso</option><option value="compra">Gasto</option></select></label>
       <label>Valor<input id="nuMonto" type="number" inputmode="numeric" min="1" step="1"></label>
       <label>De qué es<input id="nuComercio"></label>
+      <label id="nuQuincenaFila">¿De cuál quincena es este ingreso?<select id="nuQuincena"></select></label>
       <div class="botones">
         <button type="button" id="nuCancelar" class="sec">Cancelar</button>
         <button type="button" id="nuGuardar">Guardar</button>

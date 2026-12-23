@@ -34,6 +34,60 @@
 
   const igual = (a, b) => a.anio === b.anio && a.mes === b.mes && a.q === b.q;
 
+  // ---- Ingresos marcados: a cuál quincena pertenece la plata, aunque llegue otro día ----
+  // Se guarda como '2025-01-15' o '2025-01-30'; 'no' = dijiste que no es de la quincena; vacío = sin marcar.
+  const codigo = (q) => `${q.anio}-${String(q.mes + 1).padStart(2, '0')}-${q.q}`;
+  function deCodigo(t) {
+    const p = /^(\d{4})-(\d{2})-(15|30)$/.exec(t || '');
+    return p ? { anio: +p[1], mes: +p[2] - 1, q: +p[3] } : null;
+  }
+  const ingresoValido = (m) => m.tipo === 'ingreso' && !m.duplicado_de && !m.prueba && m.monto > 0;
+  const marcados = (lista, q) => (lista || []).filter((m) => ingresoValido(m) && m.quincena === codigo(q));
+
+  // Desde cuándo corre una quincena: su fecha normal, o antes si la plata llegó antes.
+  function inicio(lista, q) {
+    const normal = ventana(q).desde;
+    const tope = ventana(mover(q, -1)).desde.getTime();
+    const llego = Math.min(...marcados(lista, q).map((m) => m.fecha));
+    if (!(llego < normal.getTime())) return normal;
+    const d = new Date(Math.max(llego, tope));
+    return new Date(d.getFullYear(), d.getMonth(), d.getDate());
+  }
+  const ventanaReal = (lista, q) => ({ desde: inicio(lista, q), hasta: inicio(lista, mover(q, 1)) });
+
+  // La quincena que estás viviendo: la del calendario, o la siguiente si ya te la pagaron.
+  function vigente(lista, hoy) {
+    const q = quincenaDe(hoy);
+    const sig = mover(q, 1);
+    return marcados(lista, sig).length && inicio(lista, sig) <= hoy ? sig : q;
+  }
+
+  // Lo que cuenta en una quincena: los ingresos marcados van con la suya; lo demás, por la fecha.
+  function movimientosDe(lista, q) {
+    const { desde, hasta } = ventanaReal(lista, q);
+    return (lista || []).filter((m) => {
+      const suya = m.tipo === 'ingreso' && deCodigo(m.quincena);
+      return suya ? igual(suya, q) : m.fecha >= desde.getTime() && m.fecha < hasta.getTime();
+    });
+  }
+
+  // Las quincenas a las que puede pertenecer un ingreso y la más probable: la de fecha más cercana,
+  // o la siguiente si la actual ya tiene su pago.
+  function opcionesDe(lista, m) {
+    const q = quincenaDe(m.fecha);
+    const sig = mover(q, 1);
+    const otra = marcados(lista, q).some((x) => x.id !== m.id && x.fecha <= m.fecha);
+    const cerca = ventana(sig).desde - m.fecha < m.fecha - ventana(q).desde;
+    return { opciones: [mover(q, -1), q, sig], probable: otra || cerca ? sig : q };
+  }
+
+  // El ingreso reciente que parece un pago y no has dicho si es de la quincena. referencia: lo que sueles recibir.
+  function porMarcar(lista, hoy, referencia) {
+    const minimo = referencia > 0 ? referencia * 0.5 : 200000;
+    return (lista || []).filter((m) => ingresoValido(m) && !m.quincena && m.monto >= minimo && m.fecha >= hoy - 20 * 864e5)
+      .sort((a, b) => b.fecha - a.fecha)[0] || null;
+  }
+
   const normal = (t) => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
   const capital = (t) => (t ? t[0].toUpperCase() + t.slice(1) : t);
 
@@ -189,6 +243,6 @@
     };
   }
 
-  raiz.Quincena = { ventana, quincenaDe, mover, igual, normal, clave, leerNota, RUBROS, rubroDe, sinRubro, ponerRegla, estadoFijo, resumen };
+  raiz.Quincena = { codigo, deCodigo, marcados, ventanaReal, vigente, movimientosDe, opcionesDe, porMarcar, ventana, quincenaDe, mover, igual, normal, clave, leerNota, RUBROS, rubroDe, sinRubro, ponerRegla, estadoFijo, resumen };
   if (typeof module === 'object' && module.exports) module.exports = raiz.Quincena;
 })(typeof window === 'object' ? window : globalThis);

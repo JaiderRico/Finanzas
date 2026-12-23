@@ -84,3 +84,16 @@ test('precios de las facturas y total de una lista', () => {
   assert.deepStrictEqual(A.totalLista({ items: [{ n: 'a', p: 1000, c: 2 }, { n: 'b' }, { n: 'c', p: 500, ok: true }] }),
     { falta: 2000, listo: 500, nFalta: 2, nListo: 1, sinPrecio: 1 });
 });
+
+test('promedio por día cuando la quincena llega antes de tiempo', () => {
+  const hoy = new Date(2025, 11, 23, 12);
+  const lista = [{ id: 1, tipo: 'ingreso', monto: 600000, fecha: new Date(2025, 11, 23, 8).getTime(), quincena: '2025-12-30' },
+    { id: 2, tipo: 'ingreso', monto: 90000, fecha: new Date(2025, 11, 23, 9).getTime() }];
+  const vigente = Q.vigente(lista, hoy);
+  const d = A.disponible({ tengo: 460000, debo: 0, res: vacia, hoy, vigente, plan: { proximo: '2025-12-31' } });
+  assert.deepStrictEqual([fecha(d.pago), d.dias, d.porDia], ['15/1', 23, 20000]);
+  // Sin marcar, el promedio va hasta el fin de mes.
+  assert.strictEqual(A.disponible({ tengo: 460000, debo: 0, res: vacia, hoy }).dias, 8);
+  // El regalo no cuenta en lo que ganas por quincena.
+  assert.strictEqual(A.ingresoQuincena(lista, {}, hoy), 600000);
+});

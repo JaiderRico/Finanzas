@@ -40,4 +40,11 @@ class FijosTest {
         assertTrue(Fijos.detectar(pagos, listOf("internet"), emptySet()).isEmpty())
         assertTrue(Fijos.detectar(pagos, emptyList(), setOf(Fijos.clave("Internet Ejemplo", 80000))).isEmpty())
     }
+
+    @Test fun marcaDeQuincena() {
+        assertEquals("2025-01-15", Fijos.marca("2025-01-15"))
+        assertEquals("2025-12-30", Fijos.marca(" 2025-12-30 "))
+        assertEquals("no", Fijos.marca("no"))
+        for (malo in listOf(null, "", "2025-13-15", "2025-01-20", "quincena")) assertEquals(null, Fijos.marca(malo))
+    }
 }

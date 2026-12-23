@@ -383,3 +383,13 @@ legend { padding:0; margin-bottom:6px; font-size:13px; font-weight:600; color:va
 .rubro .pct { width:44px; white-space:nowrap; }
 .resumen .chip { padding:8px 10px; }
 .resumen .mes strong { font-size:17px; }
+
+/* 1.19: promedio por día hasta la próxima quincena */
+.heroPromedio { display:grid; grid-template-columns:1.25fr .8fr 1.15fr; gap:10px; margin:14px 0 10px; padding:12px 0; border-block:1px solid var(--hero-tenue); }
+.heroPromedio[hidden] { display:none; }
+.heroPromedio div { min-width:0; display:flex; flex-direction:column; justify-content:space-between; }
+.heroPromedio dt { font-size:13px; color:var(--hero-suave); }
+.heroPromedio dd { margin:2px 0 0; font-size:18px; font-weight:700; color:var(--hero-luz); font-variant-numeric:tabular-nums; }
+#heroQuincena { font-size:14px; color:var(--hero-suave); text-wrap:pretty; }
+#qDiario { margin-top:12px; }
+.cuentas .lado b { font-size:clamp(17px, 5.4vw, 24px); white-space:nowrap; }

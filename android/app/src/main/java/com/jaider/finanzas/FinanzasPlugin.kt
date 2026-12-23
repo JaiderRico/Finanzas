@@ -321,6 +321,15 @@ class FinanzasPlugin : Plugin() {
     }
 
     @PluginMethod
+    fun marcarQuincena(call: PluginCall) {
+        val id = call.data.optLong("id", -1)
+        if (id < 0) return call.reject("Datos incompletos")
+        base.marcarQuincena(id, Fijos.marca(call.getString("quincena")))
+        call.resolve()
+        Nube.pronto(context)
+    }
+
+    @PluginMethod
     fun aceptarFijoSugerido(call: PluginCall) {
         val q = call.getArray("q") ?: return call.reject("Falta la quincena")
         val nombre = call.getString("nombre")?.trim().orEmpty()
@@ -406,7 +415,7 @@ class FinanzasPlugin : Plugin() {
         if (monto <= 0 || tipo !in listOf(Clasificador.INGRESO, Clasificador.COMPRA)) return call.reject("Escribe un valor")
         val nombre = call.getString("comercio")?.trim().orEmpty()
         val ahora = System.currentTimeMillis()
-        base.anotar(tipo!!, monto, nombre, ahora)
+        base.anotar(tipo!!, monto, nombre, ahora, Fijos.marca(call.getString("quincena")))
         Nube.pronto(context)
         call.resolve()
     }

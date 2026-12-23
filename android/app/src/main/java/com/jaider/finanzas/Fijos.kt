@@ -11,6 +11,10 @@ object Fijos {
 
     fun clave(comercio: String, monto: Long) = "${comercio.trim().lowercase()}|$monto"
 
+    /** Lo que se guarda en un ingreso: «2025-01-15», «2025-01-30» o «no». Cualquier otra cosa es null (sin marcar). */
+    fun marca(texto: String?): String? =
+        texto?.trim()?.takeIf { it == "no" || Regex("\\d{4}-(0[1-9]|1[0-2])-(15|30)").matches(it) }
+
     /** Con cuál quincena cae una fecha: del 15 al día antes del último del mes, la del 15; si no, la del 30. */
     fun quincenaDe(fecha: Long): Int {
         val c = Calendar.getInstance().apply { timeInMillis = fecha }

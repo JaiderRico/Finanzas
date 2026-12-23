@@ -131,7 +131,7 @@ object Nube {
                 val monto = cmd.optLong("monto", 0)
                 require(monto > 0) { "Falta el valor" }
                 val tipo = if (cmd.optString("clase") == "ingreso") Clasificador.INGRESO else Clasificador.COMPRA
-                base.anotar(tipo, monto, cmd.optString("comercio"), System.currentTimeMillis())
+                base.anotar(tipo, monto, cmd.optString("comercio"), System.currentTimeMillis(), Fijos.marca(cmd.optString("quincena")))
                 "${if (tipo == Clasificador.INGRESO) "Ingreso" else "Gasto"} anotado: $monto"
             }
             "pendiente" -> {
@@ -214,7 +214,7 @@ object Nube {
             movimientos.put(
                 JSONObject().put("fecha", formato.format(Date(m.getLong("fecha"))))
                     .put("monto", m.opt("monto")).put("tipo", m.getString("tipo"))
-                    .put("comercio", m.opt("comercio")).put("nota", m.opt("nota"))
+                    .put("comercio", m.opt("comercio")).put("nota", m.opt("nota")).put("quincena", m.opt("quincena"))
                     .put("credito", m.optBoolean("esCredito")).put("revisar", m.optInt("revisar") == 1)
             )
         }

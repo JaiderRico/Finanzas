@@ -110,6 +110,8 @@ function fila(m, conMotivo) {
   if (m.duplicado_de) marcas.append(el('span', 'etiqueta', 'Repetido: no suma'));
   else if (m.revisar) marcas.append(el('span', 'etiqueta revisar', 'Revisar'));
   if (m.tipo === 'transferencia_propia') marcas.append(el('span', 'etiqueta', 'Entre mis cuentas'));
+  const suQuincena = m.tipo === 'ingreso' && Q.deCodigo(m.quincena);
+  if (suQuincena) marcas.append(el('span', 'etiqueta pagado', `Quincena del ${suQuincena.q} ${new Date(suQuincena.anio, suQuincena.mes, 1).toLocaleDateString('es-CO', { month: 'short' }).replace('.', '')}`));
   if (m.tipo === 'compra' && m.esCredito) marcas.append(el('span', 'etiqueta credito', 'Tarjeta de crédito'));
   if (m.tipo === 'pago_tarjeta' && !m.duplicado_de) marcas.append(el('span', 'etiqueta credito', 'No es gasto'));
   if (m.prueba) marcas.append(el('span', 'etiqueta', 'Prueba'));
@@ -219,12 +221,8 @@ let fijoEditando = null;
 // Con qué quincena se paga: 15 o 30. Los de la 1.12 traían días del mes.
 const quincenasDe = (f) => f.q || [...new Set((f.dias || []).map((d) => (d <= 15 ? 15 : 30)))];
 
-// La quincena de la plata que te cayó último: del 15 al día antes del último del mes, la del 15; si no, la del 30.
-function quincenaActual() {
-  const h = new Date();
-  const fin = new Date(h.getFullYear(), h.getMonth() + 1, 0).getDate();
-  return h.getDate() >= 15 && h.getDate() < fin ? 15 : 30;
-}
+// La quincena de la plata que te cayó último: la del calendario, o la siguiente si ya te la pagaron.
+const quincenaActual = () => Q.vigente(todo, new Date()).q;
 
 function pintarFijos() {
   const lista = datos.fijos || [];
@@ -430,7 +428,8 @@ function abrirRubro(comercio, actual) {
 
 // ---- Quincena: cuánto llegó y en qué se fue ----
 const diaCorto = new Intl.DateTimeFormat('es-CO', { day: 'numeric', month: 'short' });
-let quincena = Q.quincenaDe(new Date());
+let quincena = null; // la que estás mirando en Análisis; null = la vigente
+const quincenaVista = () => quincena || Q.vigente(todo, new Date());
 // El \u2060 evita que el signo quede solo al final del renglón.
 const conMenos = (v) => `${v < 0 ? '−\u2060' : ''}${pesos.format(Math.abs(v))}`;
 const fechaCorta = (d) => diaCorto.format(d).replace('.', '');
@@ -535,16 +534,19 @@ function filaQuieta(nombre, detalle, color) {
 }
 
 function pintarQuincena() {
-  const pedida = quincena;
-  const { desde, hasta } = Q.ventana(pedida);
-  const r = { ...datos, lista: todo.filter((m) => m.fecha >= desde && m.fecha < hasta) };
+  const pedida = quincenaVista();
+  const { desde, hasta } = Q.ventanaReal(todo, pedida);
+  const r = { ...datos, lista: Q.movimientosDe(todo, pedida) };
   const fijos = (r.fijos || []).map((f) => ({ ...f, q: quincenasDe(f) }));
   const t = r.transporte || {};
   const res = Q.resumen({ lista: r.lista, fijos, pasajes: pasajesQuincena(t), q: pedida.q, reglas: r.rubros || [] });
-  const nombreMes = desde.toLocaleDateString('es-CO', { month: 'long' });
-  $('qNombre').textContent = `Quincena del ${pedida.q} · ${nombreMes}`;
+  $('qNombre').textContent = capital(nombreQuincena(pedida));
   $('qFechas').textContent = `Del ${fechaCorta(desde)} al ${fechaCorta(new Date(hasta.getTime() - 864e5))}`;
-  $('qDespues').disabled = Q.igual(pedida, Q.quincenaDe(new Date()));
+  const esVigente = Q.igual(pedida, Q.vigente(todo, new Date()));
+  $('qDespues').disabled = esVigente;
+  const { disp } = situacion();
+  $('qDiario').hidden = !esVigente || disp.libre == null;
+  $('qDiario').textContent = `Puedes gastar en promedio ${pesos.format(disp.porDia || 0)} por día hasta el ${fechaCorta(disp.pago)} (${veces(disp.dias, 'día', 'días')}), según la plata que tienes hoy en tus cuentas.`;
   $('qLibre').textContent = conMenos(res.libre);
   $('qLibre').classList.toggle('menos', res.libre < 0);
   $('qLlego').textContent = pesos.format(res.llego);
@@ -633,7 +635,8 @@ function pintarQuincena() {
 }
 
 function moverQuincena(paso) {
-  quincena = Q.mover(quincena, paso);
+  const q = Q.mover(quincenaVista(), paso);
+  quincena = Q.igual(q, Q.vigente(todo, new Date())) ? null : q;
   cargar();
 }
 
@@ -642,7 +645,9 @@ let pedido = 0;
 async function cargar() {
   const este = ++pedido;
   const hoy = new Date();
-  const v = Q.ventana(quincena);
+  // Una quincena puede empezar antes de su fecha si el pago llegó antes: se lee desde la anterior.
+  const vista = quincena || Q.quincenaDe(hoy);
+  const v = { desde: Q.ventana(Q.mover(vista, -1)).desde, hasta: Q.ventana(vista).hasta };
   const base = new Date(Math.min(mes, hoy));
   const desde = Math.min(new Date(base.getFullYear(), base.getMonth() - 6, 1), v.desde);
   const finMes = new Date(mes.getFullYear(), mes.getMonth() + 1, 1);
@@ -754,6 +759,8 @@ function editar(m) {
   $('edMonto').value = m.monto ?? '';
   $('edComercio').value = m.comercio || '';
   $('edNota').value = m.nota || '';
+  $('edQuincenaFila').hidden = m.tipo !== 'ingreso';
+  opcionesQuincena($('edQuincena'), m);
   $('edNoDup').checked = false;
   const pend = datos.pendientes || [];
   $('edPendienteFila').hidden = !pend.length;
@@ -896,13 +903,20 @@ async function iniciar() {
     $('saldo').close();
     cargar();
   };
-  $('abrirNuevo').onclick = () => { $('nuMonto').value = ''; $('nuComercio').value = ''; $('nuevo').showModal(); };
+  $('abrirNuevo').onclick = () => { $('nuMonto').value = ''; $('nuComercio').value = '';
+    opcionesQuincena($('nuQuincena'), { fecha: Date.now(), quincena: 'no' });
+    $('nuQuincenaFila').hidden = $('nuTipo').value !== 'ingreso';
+    $('nuevo').showModal();
+  };
+  $('nuTipo').onchange = () => { $('nuQuincenaFila').hidden = $('nuTipo').value !== 'ingreso'; };
+  $('edTipo').onchange = () => { $('edQuincenaFila').hidden = $('edTipo').value !== 'ingreso'; };
   $('nuCancelar').onclick = () => $('nuevo').close();
   $('nuGuardar').onclick = async () => {
     await llamar('agregar', {
       tipo: $('nuTipo').value,
       monto: Math.round(Number($('nuMonto').value)) || 0,
-      comercio: $('nuComercio').value.trim()
+      comercio: $('nuComercio').value.trim(),
+      quincena: $('nuTipo').value === 'ingreso' ? $('nuQuincena').value : ''
     });
     $('nuevo').close();
     cargar();
@@ -1062,6 +1076,8 @@ async function iniciar() {
       // Solo se guarda si la cambiaste; si no, se sigue deduciendo del aviso.
       ...($('edCredito').checked !== !!editando.esCredito && { credito: $('edCredito').checked })
     });
+    const suya = $('edTipo').value === 'ingreso' ? $('edQuincena').value : '';
+    if (suya !== (editando.quincena || '')) await marcarQuincena(editando.id, suya);
     const rubro = $('edRubro').value;
     const comercio = $('edComercio').value.trim();
     if (!$('edRubroFila').hidden && comercio && rubro !== rubroEditor && rubro !== '__otro') await guardarRubro(comercio, rubro);

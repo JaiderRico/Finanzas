@@ -136,3 +136,46 @@ test('la recarga de la cívica paga los pasajes estimados', () => {
   r = Q.resumen({ lista: [base, { tipo: 'compra', monto: 15000, comercio: 'Uber Demo' }], fijos: [], pasajes: 50000, q: 15 });
   assert.deepStrictEqual([r.recargado, r.pasajes], [0, 50000]);
 });
+
+test('ingreso marcado: la quincena empieza cuando llega la plata', () => {
+  const dia = (m, d, h = 9) => new Date(2025, m, d, h).getTime();
+  const q15 = { anio: 2025, mes: 11, q: 15 };
+  const q30 = { anio: 2025, mes: 11, q: 30 };
+  const lista = [
+    { id: 1, tipo: 'ingreso', monto: 700000, fecha: dia(11, 15), quincena: '2025-12-15' },
+    { id: 2, tipo: 'compra', monto: 10000, fecha: dia(11, 20) },
+    { id: 3, tipo: 'ingreso', monto: 700000, fecha: dia(11, 23), quincena: '2025-12-30' },
+    { id: 4, tipo: 'compra', monto: 20000, fecha: dia(11, 24) }
+  ];
+  assert.deepStrictEqual(Q.deCodigo(Q.codigo(q30)), q30);
+  assert.strictEqual(Q.deCodigo('no'), null);
+  // Antes de que llegue es la del 15; ese día ya es la del 30, y sigue siéndolo hasta el 15 de enero.
+  assert.deepStrictEqual(Q.vigente(lista, new Date(dia(11, 22))), q15);
+  assert.deepStrictEqual(Q.vigente(lista, new Date(dia(11, 23, 10))), q30);
+  assert.deepStrictEqual(Q.vigente(lista, new Date(2026, 0, 5)), q30);
+  assert.deepStrictEqual(Q.vigente(lista, new Date(2026, 0, 15, 8)), { anio: 2026, mes: 0, q: 15 });
+  assert.deepStrictEqual(Q.movimientosDe(lista, q15).map((m) => m.id), [1, 2]);
+  assert.deepStrictEqual(Q.movimientosDe(lista, q30).map((m) => m.id), [3, 4]);
+  // Sin marcar, todo sigue como antes: por fecha.
+  const sin = lista.map((m) => ({ ...m, quincena: null }));
+  assert.deepStrictEqual(Q.movimientosDe(sin, q15).map((m) => m.id), [1, 2, 3, 4]);
+  assert.deepStrictEqual(Q.vigente(sin, new Date(dia(11, 24))), q15);
+  // Un pago que llega tarde cuenta en la suya.
+  const tarde = [{ id: 9, tipo: 'ingreso', monto: 1, fecha: new Date(2026, 0, 16).getTime(), quincena: '2025-12-30' }];
+  assert.strictEqual(Q.movimientosDe(tarde, q30).length, 1);
+  assert.strictEqual(Q.movimientosDe(tarde, { anio: 2026, mes: 0, q: 15 }).length, 0);
+});
+
+test('a cuál quincena parece pertenecer un ingreso y cuál preguntar', () => {
+  const f = (d) => new Date(2025, 11, d, 9).getTime();
+  const uno = { id: 1, tipo: 'ingreso', monto: 700000, fecha: f(15) };
+  const dos = { id: 2, tipo: 'ingreso', monto: 700000, fecha: f(20) };
+  assert.strictEqual(Q.codigo(Q.opcionesDe([], uno).probable), '2025-12-15');
+  assert.strictEqual(Q.codigo(Q.opcionesDe([], dos).probable), '2025-12-15');
+  assert.strictEqual(Q.codigo(Q.opcionesDe([{ ...uno, quincena: '2025-12-15' }, dos], dos).probable), '2025-12-30');
+  assert.strictEqual(Q.codigo(Q.opcionesDe([], { ...uno, fecha: f(13) }).probable), '2025-12-15');
+  const hoy = new Date(f(23));
+  assert.strictEqual(Q.porMarcar([uno, dos], hoy, 700000).id, 2);
+  assert.strictEqual(Q.porMarcar([uno, { ...dos, quincena: 'no' }], hoy, 700000).id, 1);
+  assert.strictEqual(Q.porMarcar([{ ...uno, monto: 50000 }], hoy, 700000), null);
+});

@@ -26,25 +26,32 @@ function corto(v) {
 // Todo lo que comparten Inicio y el consejo de compra: cuánto hay libre hoy.
 function situacion() {
   const hoy = new Date();
-  const q = Q.quincenaDe(hoy);
-  const v = Q.ventana(q);
+  const q = Q.vigente(todo, hoy);
+  const v = Q.ventanaReal(todo, q);
   const fijos = fijosConQ();
   const pasajes = pasajesQuincena(datos.transporte || {});
   const plan = datos.plan || {};
-  const res = Q.resumen({ lista: todo.filter((m) => m.fecha >= v.desde && m.fecha < v.hasta), fijos, pasajes, q: q.q, reglas: reglas() });
+  const res = Q.resumen({ lista: Q.movimientosDe(todo, q), fijos, pasajes, q: q.q, reglas: reglas() });
+  const calendario = Q.quincenaDe(hoy);
+  if (!Q.igual(q, calendario)) {
+    // La plata llegó antes: los fijos de la quincena que todavía no termina se siguen debiendo.
+    const desde = Q.ventanaReal(todo, calendario).desde;
+    res.faltaFijos += Q.resumen({ lista: todo.filter((m) => m.fecha >= desde), fijos, pasajes: 0, q: calendario.q, reglas: reglas() }).faltaFijos;
+  }
   const noFijo = (m) => Q.rubroDe(m, fijos, reglas()).fijo < 0;
   const disp = A.disponible({
-    tengo: datos.tengo, debo: datos.debo, res, pendientes: datos.pendientes, plan, hoy,
+    tengo: datos.tengo, debo: datos.debo, res, pendientes: datos.pendientes, plan, hoy, vigente: q,
     deHoy: todo.filter((m) => new Date(m.fecha).toDateString() === hoy.toDateString() && noFijo(m))
   });
   const normal = A.gastoNormal(todo, fijos, reglas(), hoy).porDia;
   const ingreso = A.ingresoQuincena(todo, plan, hoy);
-  return { hoy, v, disp, normal, ingreso, plan, noFijo, ahorroQ: A.ahorroQuincena({ ingreso, fijos, pasajes, normal, plan }) };
+  return { hoy, q, v, disp, normal, ingreso, plan, noFijo, ahorroQ: A.ahorroQuincena({ ingreso, fijos, pasajes, normal, plan }) };
 }
 
 // ---- Inicio ----
 function pintarInicio() {
-  const { hoy, v, disp, noFijo } = situacion();
+  const { hoy, q, v, disp, noFijo, ingreso } = situacion();
+  pintarPregunta(hoy, ingreso);
   const dias = `${disp.dias} ${disp.dias === 1 ? 'día' : 'días'}`;
   const hero = document.querySelector('.hero');
   hero.classList.toggle('mal', disp.libre != null && (disp.libre < 0 || (disp.dias > 2 && disp.hoyQueda < 0)));
@@ -64,12 +71,21 @@ function pintarInicio() {
   } else if (disp.hoyQueda < 0) {
     $('heroRotulo').textContent = 'Hoy te pasaste por';
     $('heroCifra').textContent = pesos.format(-disp.hoyQueda);
-    $('heroNota').textContent = `Tu cupo de hoy era ${pesos.format(disp.porDia)}. Te quedan ${pesos.format(disp.libre)} libres hasta el ${fechaCorta(disp.pago)}.`;
+    $('heroNota').textContent = `Te quedan ${pesos.format(disp.libre)} libres: desde mañana, ${pesos.format(Math.floor(disp.libre / (disp.dias - 1)))} por día hasta el ${fechaCorta(disp.pago)}.`;
   } else {
     $('heroRotulo').textContent = 'Hoy puedes gastar';
     $('heroCifra').textContent = pesos.format(disp.hoyQueda);
     $('heroNota').textContent = `${disp.gastadoHoy ? `Ya llevas ${pesos.format(disp.gastadoHoy)} hoy. ` : ''}Tienes ${pesos.format(disp.libre)} libres para ${dias}, hasta el ${fechaCorta(disp.pago)}.`;
   }
+
+  $('heroPromedio').hidden = disp.libre == null;
+  $('hpDia').textContent = disp.porDia == null ? '—' : pesos.format(disp.porDia);
+  $('hpDias').textContent = dias;
+  $('hpFecha').textContent = fechaCorta(disp.pago);
+  const pagos = Q.marcados(todo, q);
+  $('heroQuincena').textContent = pagos.length
+    ? `Estás con la ${nombreQuincena(q)}: te llegaron ${pesos.format(A.suma(pagos))} el ${fechaCorta(new Date(Math.min(...pagos.map((m) => m.fecha))))}.`
+    : `Estás con la ${nombreQuincena(q)}. Todavía no has marcado ese pago.`;
 
   // La tira: un palito por día, de la última plata que llegó a la próxima.
   const n = Math.max(1, A.diasEntre(v.desde, disp.pago));
@@ -104,6 +120,47 @@ function pintarInicio() {
 
   const h = hallazgosDe(new Date(hoy.getFullYear(), hoy.getMonth(), 1)).slice(0, 2);
   $('inicioHallazgos').replaceChildren(...(h.length ? [panelHallazgos('Para tener en cuenta', h, true)] : []));
+}
+
+// ---- Marcar un ingreso como pago de una quincena ----
+const mesLargo = new Intl.DateTimeFormat('es-CO', { month: 'long' });
+const nombreQuincena = (q) => `quincena del ${q.q} de ${mesLargo.format(new Date(q.anio, q.mes, 1))}`;
+const capital = (t) => t[0].toUpperCase() + t.slice(1);
+
+async function marcarQuincena(id, valor) {
+  await llamar('marcarQuincena', { id, quincena: valor });
+  const q = Q.deCodigo(valor);
+  mensaje(q ? `Listo: es de la ${nombreQuincena(q)}` : 'Listo: no es de la quincena');
+}
+
+// Llena un select con las quincenas posibles para un ingreso.
+function opcionesQuincena(select, m) {
+  const { opciones } = Q.opcionesDe(todo, m);
+  const actual = Q.deCodigo(m.quincena);
+  if (actual && !opciones.some((q) => Q.igual(q, actual))) opciones.unshift(actual);
+  select.replaceChildren(new Option('No es de la quincena', 'no'), ...opciones.map((q) => new Option(capital(nombreQuincena(q)), Q.codigo(q))));
+  if (!m.quincena) select.prepend(new Option('Sin marcar', ''));
+  select.value = m.quincena || '';
+}
+
+function pintarPregunta(hoy, ingreso) {
+  const m = Q.porMarcar(todo, hoy, ingreso);
+  if (!m) return $('quincenaNueva').replaceChildren();
+  const { opciones, probable } = Q.opcionesDe(todo, m);
+  const caja = el('div', 'tarjeta pregunta');
+  const botones = el('div', 'opciones');
+  const boton = (texto, valor, clase) => {
+    const b = el('button', clase, texto);
+    b.type = 'button';
+    b.onclick = async () => { await marcarQuincena(m.id, valor); cargar(); };
+    botones.append(b);
+  };
+  boton(`Sí, ${nombreQuincena(probable)}`, Q.codigo(probable), '');
+  for (const q of opciones) if (!Q.igual(q, probable)) boton(capital(nombreQuincena(q)), Q.codigo(q), 'sec');
+  boton('No es de la quincena', 'no', 'sec');
+  caja.append(el('h2', '', '¿Este ingreso es tu quincena?'),
+    el('p', 'nota', `${pesos.format(m.monto)} de ${nombreDe(m)}, el ${fechaCorta(new Date(m.fecha))}.`), botones);
+  $('quincenaNueva').replaceChildren(caja);
 }
 
 const hallazgosDe = (delMes) => A.hallazgos({
