@@ -150,6 +150,10 @@
     const t = textoDe(m);
     const i = (fijos || []).findIndex((f) => clavesFijo(f).some((c) => t.includes(c)));
     if (i >= 0) return { rubro: 'Gastos fijos', fijo: i, origen: 'fijo' };
+    // El banco a veces avisa con otro nombre: también vale si pagaste exactamente lo mismo.
+    // Con valores redondos no, porque cualquier compra podría coincidir.
+    const v = m.monto % 1000 ? (fijos || []).findIndex((f) => f.monto === m.monto) : -1;
+    if (v >= 0) return { rubro: 'Gastos fijos', fijo: v, origen: 'fijo' };
     const aprendido = rubroAprendido(m, reglas);
     if (aprendido) return { rubro: nombreRubro(aprendido), fijo: -1, origen: 'aprendido' };
     const { categoria } = leerNota(m.nota);
@@ -190,6 +194,16 @@
   function estadoFijo(monto, pagado) {
     if (!pagado) return 'falta';
     return Math.abs(pagado - monto) <= monto * 0.1 ? 'pagado' : 'distinto';
+  }
+
+  // Lo que está a la vez como fijo sin pagar y como pendiente: se debe una sola vez. Devuelve cuánto sobra.
+  function repetido(faltan, pendientes) {
+    const libres = [...(faltan || [])];
+    return (pendientes || []).reduce((t, p) => {
+      const nombre = normal(p.nombre);
+      const i = libres.findIndex((f) => clavesFijo(f).some((c) => nombre.includes(c)));
+      return i < 0 ? t : t + Math.min(libres.splice(i, 1)[0].monto, p.monto || 0);
+    }, 0);
   }
 
   // Todo lo de la quincena, listo para pintar.
@@ -243,6 +257,6 @@
     };
   }
 
-  raiz.Quincena = { codigo, deCodigo, marcados, ventanaReal, vigente, movimientosDe, opcionesDe, porMarcar, ventana, quincenaDe, mover, igual, normal, clave, leerNota, RUBROS, rubroDe, sinRubro, ponerRegla, estadoFijo, resumen };
+  raiz.Quincena = { codigo, deCodigo, marcados, ventanaReal, vigente, movimientosDe, opcionesDe, porMarcar, ventana, quincenaDe, mover, igual, normal, clave, leerNota, RUBROS, rubroDe, sinRubro, ponerRegla, estadoFijo, repetido, resumen };
   if (typeof module === 'object' && module.exports) module.exports = raiz.Quincena;
 })(typeof window === 'object' ? window : globalThis);

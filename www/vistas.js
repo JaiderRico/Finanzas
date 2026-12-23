@@ -32,12 +32,16 @@ function situacion() {
   const pasajes = pasajesQuincena(datos.transporte || {});
   const plan = datos.plan || {};
   const res = Q.resumen({ lista: Q.movimientosDe(todo, q), fijos, pasajes, q: q.q, reglas: reglas() });
+  const faltan = res.fijos.filter((f) => f.estado === 'falta');
   const calendario = Q.quincenaDe(hoy);
   if (!Q.igual(q, calendario)) {
     // La plata llegó antes: los fijos de la quincena que todavía no termina se siguen debiendo.
     const desde = Q.ventanaReal(todo, calendario).desde;
-    res.faltaFijos += Q.resumen({ lista: todo.filter((m) => m.fecha >= desde), fijos, pasajes: 0, q: calendario.q, reglas: reglas() }).faltaFijos;
+    const antes = Q.resumen({ lista: todo.filter((m) => m.fecha >= desde), fijos, pasajes: 0, q: calendario.q, reglas: reglas() });
+    res.faltaFijos += antes.faltaFijos;
+    faltan.push(...antes.fijos.filter((f) => f.estado === 'falta'));
   }
+  res.faltaFijos -= Q.repetido(faltan, datos.pendientes);
   const noFijo = (m) => Q.rubroDe(m, fijos, reglas()).fijo < 0;
   const disp = A.disponible({
     tengo: datos.tengo, debo: datos.debo, res, pendientes: datos.pendientes, plan, hoy, vigente: q,

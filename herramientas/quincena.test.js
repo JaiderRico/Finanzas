@@ -179,3 +179,16 @@ test('a cuál quincena parece pertenecer un ingreso y cuál preguntar', () => {
   assert.strictEqual(Q.porMarcar([uno, { ...dos, quincena: 'no' }], hoy, 700000).id, 1);
   assert.strictEqual(Q.porMarcar([{ ...uno, monto: 50000 }], hoy, 700000), null);
 });
+
+test('fijo pagado con otro nombre y fijo que también está de pendiente', () => {
+  const fijos = [{ nombre: 'Internet', monto: 80900, q: [15] }, { nombre: 'Seguro', monto: 31000, q: [15] }];
+  const lista = [{ tipo: 'compra', monto: 80900, comercio: 'Recaudo Demo' }, { tipo: 'compra', monto: 31000, comercio: 'Tienda Demo' }];
+  const reglas = [{ comercio: 'Recaudo Demo', rubro: 'Hogar' }];
+  const r = Q.resumen({ lista, fijos, q: 15, reglas });
+  // 80.900 exactos cuentan; 31.000 es redondo y sin el nombre no.
+  assert.deepStrictEqual(r.fijos.map((f) => f.estado), ['pagado', 'falta']);
+  const faltan = r.fijos.filter((f) => f.estado === 'falta');
+  assert.strictEqual(Q.repetido(faltan, [{ nombre: 'Seguro (ponerse al día)', monto: 31000 }]), 31000);
+  assert.strictEqual(Q.repetido(faltan, [{ nombre: 'Seguro 1', monto: 31000 }, { nombre: 'Seguro 2', monto: 31000 }]), 31000);
+  assert.strictEqual(Q.repetido(faltan, [{ nombre: 'Cena', monto: 31000 }]), 0);
+});
