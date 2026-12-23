@@ -284,6 +284,9 @@ details.rubro[open] > summary { margin:0; }
 .filtros::-webkit-scrollbar { display:none; }
 .filtros button { flex:none; min-height:44px; padding:8px 16px; border-radius:99px; background:var(--carta); color:var(--texto); font-weight:500; }
 .filtros button[aria-pressed="true"] { background:var(--texto); color:var(--fondo); font-weight:650; }
+.filtros.filtroRubros button { display:inline-flex; align-items:center; gap:8px; padding:8px 14px; }
+.filtros.filtroRubros i { width:10px; height:10px; border-radius:50%; flex:none; }
+.filtros.filtroRubros small { font-size:.85em; color:inherit; opacity:.8; font-variant-numeric:tabular-nums; }
 #nRevisar { margin-left:6px; border-radius:99px; padding:1px 7px; font-size:12px; font-weight:700; background:var(--gasto-suave); color:var(--gasto-texto); }
 .separado { margin-top:18px; }
 .segmento { display:flex; gap:4px; background:var(--gris-suave); border-radius:16px; padding:4px; margin-bottom:12px; }

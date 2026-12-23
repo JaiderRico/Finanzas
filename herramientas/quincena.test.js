@@ -68,6 +68,13 @@ test('el rubro de una sola compra manda', () => {
   assert.deepStrictEqual(Q.sinRubro([{ tipo: 'compra', monto: 5, comercio: 'Raro', rubro_propio: 'Hogar' }], [], []), []);
 });
 
+test('cuánto va en cada rubro', () => {
+  const lista = [{ tipo: 'compra', monto: 2000, comercio: 'Restaurante Demo' }, { tipo: 'compra', monto: 1000, comercio: 'Tienda', rubro_propio: 'Hogar' },
+    { tipo: 'compra', monto: 4000, comercio: 'Otra', rubro_propio: 'Hogar' }, { tipo: 'compra', monto: 9, comercio: 'Restaurante Demo', duplicado_de: 1 },
+    { tipo: 'ingreso', monto: 7000 }];
+  assert.deepStrictEqual(Q.porRubro(lista, [], []), [{ nombre: 'Hogar', veces: 2, total: 5000 }, { nombre: 'Comida', veces: 1, total: 2000 }]);
+});
+
 test('rubros aprendidos', () => {
   let reglas = Q.ponerRegla([], 'Comercial Inventada 7', 'supermercado');
   assert.deepStrictEqual(reglas, [{ comercio: 'Comercial Inventada 7', rubro: 'Supermercado' }]);

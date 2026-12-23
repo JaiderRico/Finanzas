@@ -168,6 +168,19 @@
   const esCompra = (m) => m.tipo === 'compra' && cuenta(m) && m.monto > 0;
   const suma = (l) => l.reduce((t, m) => t + m.monto, 0);
 
+  // Cuánto va en cada rubro: [{ nombre, veces, total }], el de más plata primero.
+  function porRubro(lista, fijos, reglas) {
+    const grupos = new Map();
+    for (const m of (lista || []).filter((x) => x.tipo === 'compra' && cuenta(x))) {
+      const nombre = rubroDe(m, fijos, reglas).rubro;
+      const g = grupos.get(nombre) || { nombre, veces: 0, total: 0 };
+      g.veces += 1;
+      g.total += m.monto || 0;
+      grupos.set(nombre, g);
+    }
+    return [...grupos.values()].sort((a, b) => b.total - a.total || a.nombre.localeCompare(b.nombre, 'es'));
+  }
+
   // Comercios que la app no sabe en qué rubro poner: [{ comercio, veces, total }], el de más plata primero.
   function sinRubro(lista, fijos, reglas) {
     const vistos = new Map();
@@ -280,6 +293,6 @@
     };
   }
 
-  raiz.Quincena = { codigo, deCodigo, marcados, ventanaReal, vigente, movimientosDe, opcionesDe, porMarcar, ventana, quincenaDe, mover, igual, normal, clave, leerNota, RUBROS, rubroDe, sinRubro, ponerRegla, estadoFijo, repetido, conDevoluciones, resumen };
+  raiz.Quincena = { codigo, deCodigo, marcados, ventanaReal, vigente, movimientosDe, opcionesDe, porMarcar, ventana, quincenaDe, mover, igual, normal, clave, leerNota, RUBROS, rubroDe, porRubro, sinRubro, ponerRegla, estadoFijo, repetido, conDevoluciones, resumen };
   if (typeof module === 'object' && module.exports) module.exports = raiz.Quincena;
 })(typeof window === 'object' ? window : globalThis);

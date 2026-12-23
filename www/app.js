@@ -34,6 +34,7 @@ let mes = new Date(new Date().getFullYear(), new Date().getMonth(), 1);
 let datos = { lista: [], porRevisar: [] };
 let todo = []; // los movimientos de los últimos meses: de aquí salen las comparaciones
 let filtro = 'todo';
+let filtroRubro = '';   // '' = todas las categorías
 let editando = null;
 let rubroEditor = '';
 let faltaAntes = null;
@@ -707,19 +708,55 @@ const FILTROS = {
   ingreso: (m) => m.tipo === 'ingreso' && !m.duplicado_de,
   tarjeta: (m) => !m.duplicado_de && ((m.tipo === 'compra' && m.esCredito) || m.tipo === 'pago_tarjeta')
 };
+// Una pastilla por categoría con lo gastado en ella. Tocar la elegida la quita.
+function pintarFiltroRubros(grupos) {
+  const caja = $('filtroRubros');
+  const lista = filtroRubro && !grupos.some((g) => g.nombre === filtroRubro) ? [...grupos, { nombre: filtroRubro, veces: 0, total: 0 }] : grupos;
+  caja.hidden = !lista.length;
+  const boton = (nombre, texto, total) => {
+    const b = el('button');
+    b.type = 'button';
+    b.setAttribute('aria-pressed', String(filtroRubro === nombre));
+    if (nombre) {
+      const punto = el('i');
+      punto.style.background = colorRubro(nombre);
+      b.append(punto);
+    }
+    b.append(texto, el('small', '', pesos.format(total)));
+    b.onclick = () => {
+      const donde = caja.scrollLeft;
+      filtroRubro = filtroRubro === nombre ? '' : nombre;
+      pintarFiltrada();
+      caja.scrollLeft = donde;
+    };
+    return b;
+  };
+  caja.replaceChildren(boton('', 'Todas', lista.reduce((t, g) => t + g.total, 0)), ...lista.map((g) => boton(g.nombre, g.nombre, g.total)));
+}
+
 function pintarFiltrada() {
   const texto = Q.clave($('buscar').value);
   const revisar = filtro === 'revisar';
   let lista = revisar ? datos.porRevisar : (texto ? todo : datos.lista).filter(FILTROS[filtro]);
   if (texto) lista = lista.filter((m) => Q.clave([m.comercio, m.titulo, m.nota, m.tipo === 'compra' ? rubroDeMov(m) : ''].join(' ')).includes(texto));
+  const conRubros = !revisar && filtro !== 'ingreso';
+  const grupos = conRubros ? Q.porRubro(lista, fijosConQ(), reglas()) : [];
+  pintarFiltroRubros(grupos);
+  const todoGastado = grupos.reduce((t, g) => t + g.total, 0);
+  const elegido = conRubros ? filtroRubro : '';
+  if (elegido) lista = lista.filter((m) => m.tipo === 'compra' && cuenta(m) && rubroDeMov(m) === elegido);
   for (const b of $('filtros').children) b.setAttribute('aria-pressed', String(b.dataset.filtro === filtro));
   const gastos = lista.filter((m) => m.tipo === 'compra' && cuenta(m)).reduce((t, m) => t + (m.monto || 0), 0);
-  $('listaNota').hidden = !texto && !revisar;
-  $('listaNota').textContent = texto
+  $('listaNota').hidden = !texto && !revisar && !elegido;
+  const parte = todoGastado ? Math.round((gastos / todoGastado) * 100) : 0;
+  $('listaNota').textContent = elegido
+    ? `${elegido}: ${pesos.format(gastos)} en ${veces(lista.length, 'compra', 'compras')}${parte ? `, el ${parte} % ${texto ? 'de lo que buscaste' : filtro === 'tarjeta' ? 'de lo comprado con tarjeta este mes' : 'de tus gastos del mes'}` : ''}.`
+    : texto
     ? `${veces(lista.length, 'movimiento', 'movimientos')} en los últimos meses${gastos ? `, ${pesos.format(gastos)} en gastos` : ''}.`
     : 'No estoy seguro de estos. Toca uno para corregirlo.';
   pintarLista($('lista'), lista, revisar ? ['Todo al día', 'No hay nada por revisar.']
     : texto ? ['No encontré nada', 'Prueba con otra palabra o con menos letras.']
+      : elegido ? ['Nada en esta categoría', 'Toca Todas para ver las demás.']
       : filtro !== 'todo' ? ['Nada con este filtro', 'Toca Todo para ver el mes completo.']
         : ['Sin movimientos este mes', 'Cuando tu banco avise una compra, aparece aquí sola.'], { totales: !revisar, conMotivo: revisar });
 }
@@ -894,7 +931,7 @@ async function iniciar() {
   // Tocar fuera de la hoja la cierra.
   $('editor').onclick = (ev) => { if (ev.target === $('editor')) $('editor').close(); };
   iniciarVistas();
-  for (const b of $('filtros').children) b.onclick = () => { filtro = b.dataset.filtro; pintarFiltrada(); };
+  for (const b of $('filtros').children) b.onclick = () => { filtro = b.dataset.filtro; filtroRubro = ''; pintarFiltrada(); };
   $('buscar').oninput = pintarFiltrada;
   $('mesAntes').onclick = () => { mes = new Date(mes.getFullYear(), mes.getMonth() - 1, 1); cargar(); };
   $('mesDespues').onclick = () => { mes = new Date(mes.getFullYear(), mes.getMonth() + 1, 1); cargar(); };
