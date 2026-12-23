@@ -56,10 +56,11 @@ object Saldo {
             tarjetas.any { Regex("(\\*|•|terminada en )\\s*${Regex.escape(it)}(?!\\d)").containsMatchIn(t) }
     }
 
-    /** La deuda sube con las compras a crédito y baja con los pagos de la tarjeta. */
+    /** La deuda sube con las compras a crédito y baja con los pagos de la tarjeta y las devoluciones. */
     fun efectoDeuda(tipo: String, monto: Long, credito: Boolean): Long = when {
         tipo == Clasificador.COMPRA && credito -> monto
         tipo == Clasificador.PAGO_TARJETA -> -monto
+        tipo == Clasificador.DEVOLUCION && credito -> -monto
         else -> 0
     }
 
@@ -78,6 +79,7 @@ object Saldo {
             Clasificador.INGRESO -> monto
             Clasificador.COMPRA -> if (credito) 0 else -monto
             Clasificador.PAGO_TARJETA -> -monto
+            Clasificador.DEVOLUCION -> if (credito) 0 else monto
             Clasificador.OTRO -> {
                 val t = Clasificador.normalizar(texto)
                 if (SALIDA.containsMatchIn(t) && !NO_PASO.containsMatchIn(t)) -monto else 0

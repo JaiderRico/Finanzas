@@ -117,7 +117,7 @@
 
   // Reglas genéricas por palabra. Lo que la app no reconoce lo pregunta y lo aprende (ver reglas).
   const PALABRAS = [
-    ['Supermercado', /supermercado|\bmercado\b|\bexito\b|\bd1\b|\bara\b|jumbo|carulla|olimpica|makro|\bisimo\b|surtimax|euro supermercados/],
+    ['Supermercado', /supermercado|\bmercado\b(?! (pago|libre))|\bexito\b|\bd1\b|\bara\b|jumbo|carulla|olimpica|makro|\bisimo\b|surtimax|euro supermercados/],
     ['Comida', /rappi|restaurante|almuerzo|panaderia|comida|ifood|domicilio|pizzeria|hamburguesa|asadero|cafeteria/],
     ['Transporte', /\bmetro\b|civica|uber|didi|taxi|cabify|indriver|\bbus\b|pasaje/],
     ['Salud', /drogueria|farmacia/]
@@ -206,6 +206,27 @@
     }, 0);
   }
 
+  // Resta cada devolución de la compra que devuelve, para que ese gasto no cuente. La compra guarda en
+  // «devuelto» cuánto volvió. Busca, hasta 60 días atrás: mismo valor y mismo medio de pago; mismo valor;
+  // o una compra cuya factura trae un producto de ese valor (te devolvieron solo una parte).
+  function conDevoluciones(lista) {
+    const copia = (lista || []).map((m) => ({ ...m }));
+    const sirve = (m) => !m.duplicado_de && !m.prueba && m.monto > 0;
+    const vuelven = copia.filter((m) => m.tipo === 'devolucion' && sirve(m)).sort((a, b) => a.fecha - b.fecha);
+    for (const d of vuelven) {
+      const antes = copia.filter((m) => m.tipo === 'compra' && sirve(m) && m.fecha <= d.fecha && d.fecha - m.fecha <= 60 * 864e5)
+        .sort((a, b) => b.fecha - a.fecha);
+      const c = antes.find((m) => m.monto === d.monto && !!m.esCredito === !!d.esCredito) ||
+        antes.find((m) => m.monto === d.monto) ||
+        antes.find((m) => m.monto > d.monto && (m.nota || '').includes(`(${d.monto})`));
+      if (!c) continue;
+      c.monto -= d.monto;
+      c.devuelto = (c.devuelto || 0) + d.monto;
+      d.deCompra = c.comercio || 'una compra';
+    }
+    return copia;
+  }
+
   // Todo lo de la quincena, listo para pintar.
   // Las compras con tarjeta de crédito son gasto el día que compras; los pagos a la tarjeta no son gasto
   // (si lo fueran, esa compra se contaría dos veces).
@@ -257,6 +278,6 @@
     };
   }
 
-  raiz.Quincena = { codigo, deCodigo, marcados, ventanaReal, vigente, movimientosDe, opcionesDe, porMarcar, ventana, quincenaDe, mover, igual, normal, clave, leerNota, RUBROS, rubroDe, sinRubro, ponerRegla, estadoFijo, repetido, resumen };
+  raiz.Quincena = { codigo, deCodigo, marcados, ventanaReal, vigente, movimientosDe, opcionesDe, porMarcar, ventana, quincenaDe, mover, igual, normal, clave, leerNota, RUBROS, rubroDe, sinRubro, ponerRegla, estadoFijo, repetido, conDevoluciones, resumen };
   if (typeof module === 'object' && module.exports) module.exports = raiz.Quincena;
 })(typeof window === 'object' ? window : globalThis);

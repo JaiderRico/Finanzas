@@ -7,6 +7,7 @@ const TIPOS = {
   transferencia_propia: 'Transferencia propia',
   ingreso: 'Ingreso',
   pago_tarjeta: 'Pago de tarjeta',
+  devolucion: 'Devolución',
   otro: 'Otro'
 };
 const NU = 'com.nu.production';
@@ -89,9 +90,9 @@ const nombreDe = (m) => m.comercio || (m.tipo === 'pago_tarjeta' ? 'Abono a la t
 
 function conSigno(m) {
   if (m.monto == null) return '—';
-  const valor = pesos.format(m.monto);
+  const valor = pesos.format(m.monto + (m.devuelto || 0));
   if (m.duplicado_de) return valor;
-  if (m.tipo === 'ingreso') return `+${valor}`;
+  if (m.tipo === 'ingreso' || m.tipo === 'devolucion') return `+${valor}`;
   if (m.tipo === 'compra') return `−${valor}`;
   return valor;
 }
@@ -113,10 +114,13 @@ function fila(m, conMotivo) {
   const suQuincena = m.tipo === 'ingreso' && Q.deCodigo(m.quincena);
   if (suQuincena) marcas.append(el('span', 'etiqueta pagado', `Quincena del ${suQuincena.q} ${new Date(suQuincena.anio, suQuincena.mes, 1).toLocaleDateString('es-CO', { month: 'short' }).replace('.', '')}`));
   if (m.tipo === 'compra' && m.esCredito) marcas.append(el('span', 'etiqueta credito', 'Tarjeta de crédito'));
+  if (m.devuelto) marcas.append(el('span', 'etiqueta pagado', m.monto ? `Te devolvieron ${pesos.format(m.devuelto)}` : 'Te la devolvieron'));
+  if (m.tipo === 'devolucion' && !m.duplicado_de) marcas.append(el('span', 'etiqueta pagado', m.esCredito ? 'Baja tu tarjeta' : 'Vuelve a tu cuenta'));
   if (m.tipo === 'pago_tarjeta' && !m.duplicado_de) marcas.append(el('span', 'etiqueta credito', 'No es gasto'));
   if (m.prueba) marcas.append(el('span', 'etiqueta', 'Prueba'));
   if (marcas.childNodes.length) centro.append(marcas);
   if (conMotivo && m.motivo) centro.append(el('small', '', m.motivo));
+  if (m.deCompra) centro.append(el('small', '', `De ${m.deCompra}`));
   if (m.nota) centro.append(el('small', '', m.nota));
   b.append(circulo, centro, el('span', `monto ${m.duplicado_de ? 'repetido' : m.tipo}`, conSigno(m)));
   b.onclick = () => editar(m);
@@ -653,7 +657,7 @@ async function cargar() {
   const finMes = new Date(mes.getFullYear(), mes.getMonth() + 1, 1);
   const r = await llamar('movimientos', { desde, hasta: Math.max(finMes, v.hasta, hoy.getTime() + 864e5) });
   if (este !== pedido) return;
-  todo = r.lista;
+  todo = Q.conDevoluciones(r.lista);
   datos = { ...r, lista: todo.filter((m) => m.fecha >= mes && m.fecha < finMes) };
   const nombre = mes.toLocaleDateString('es-CO', { month: 'long', year: 'numeric' });
   $('mesNombre').textContent = nombre[0].toUpperCase() + nombre.slice(1);
@@ -756,7 +760,7 @@ function editar(m) {
   editando = m;
   $('edOriginal').textContent = [m.titulo, m.texto].filter(Boolean).join('\n');
   $('edTipo').value = m.tipo;
-  $('edMonto').value = m.monto ?? '';
+  $('edMonto').value = m.monto == null ? '' : m.monto + (m.devuelto || 0);
   $('edComercio').value = m.comercio || '';
   $('edNota').value = m.nota || '';
   $('edQuincenaFila').hidden = m.tipo !== 'ingreso';

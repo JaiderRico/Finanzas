@@ -36,6 +36,11 @@ class SaldoTest {
         assertEquals(500L, Saldo.efectoDeuda(Clasificador.COMPRA, 500, true))
         assertEquals(0L, Saldo.efectoDeuda(Clasificador.COMPRA, 500, false))
         assertEquals(-500L, Saldo.efectoDeuda(Clasificador.PAGO_TARJETA, 500, false))
+        // Una devolución baja la deuda si fue a crédito; si fue débito, vuelve a la cuenta.
+        assertEquals(-500L, Saldo.efectoDeuda(Clasificador.DEVOLUCION, 500, true))
+        assertEquals(0L, Saldo.efectoDeuda(Clasificador.DEVOLUCION, 500, false))
+        assertEquals(0L, Saldo.efecto(Clasificador.DEVOLUCION, 500, "", true))
+        assertEquals(500L, Saldo.efecto(Clasificador.DEVOLUCION, 500, "", false))
     }
 
     @Test fun cuatroPorMil() {

@@ -192,3 +192,24 @@ test('fijo pagado con otro nombre y fijo que también está de pendiente', () =>
   assert.strictEqual(Q.repetido(faltan, [{ nombre: 'Seguro 1', monto: 31000 }, { nombre: 'Seguro 2', monto: 31000 }]), 31000);
   assert.strictEqual(Q.repetido(faltan, [{ nombre: 'Cena', monto: 31000 }]), 0);
 });
+
+test('una devolución se descuenta de su compra', () => {
+  const f = (d) => new Date(2025, 5, d, 9).getTime();
+  const lista = [
+    { id: 1, tipo: 'compra', monto: 12500, fecha: f(2), comercio: 'Viajes Demo', esCredito: false },
+    { id: 2, tipo: 'compra', monto: 12500, fecha: f(1), comercio: 'Otros Viajes', esCredito: true },
+    { id: 3, tipo: 'devolucion', monto: 12500, fecha: f(3), esCredito: true },
+    { id: 4, tipo: 'compra', monto: 90000, fecha: f(4), comercio: 'Tienda Demo', nota: 'Factura: Hogar · Olla (50000) · Vaso (40000)' },
+    { id: 5, tipo: 'devolucion', monto: 40000, fecha: f(9) },
+    { id: 6, tipo: 'devolucion', monto: 777, fecha: f(9) }
+  ];
+  const r = Q.conDevoluciones(lista);
+  // Prefiere la que se pagó con el mismo medio; la parcial la encuentra por la factura.
+  assert.deepStrictEqual(r.map((m) => m.monto), [12500, 0, 12500, 50000, 40000, 777]);
+  assert.strictEqual(r[1].devuelto, 12500);
+  assert.strictEqual(r[2].deCompra, 'Otros Viajes');
+  assert.strictEqual(r[5].deCompra, undefined);
+  assert.strictEqual(lista[1].monto, 12500); // no toca los datos originales
+  assert.strictEqual(Q.resumen({ lista: r, fijos: [], q: 15 }).gastado, 62500);
+  assert.notStrictEqual(Q.rubroDe({ comercio: 'MERCADO PAGO*TIENDA', monto: 5 }, []).rubro, 'Supermercado');
+});

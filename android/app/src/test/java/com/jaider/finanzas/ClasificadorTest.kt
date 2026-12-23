@@ -75,6 +75,17 @@ class ClasificadorTest {
         assertEquals(INGRESO, r.tipo); assertTrue(r.revisar)
     }
 
+    @Test fun devoluciones() {
+        val nu = "com.nu.production"
+        val r = Clasificador.clasificar(nu, "Devolución exitosa", "Te devolvimos $12.500 de Viajes Demo a tu tarjeta de crédito")
+        assertEquals(Clasificador.DEVOLUCION, r.tipo); assertEquals(12500L, r.monto); assertFalse(r.revisar)
+        assertEquals(Clasificador.DEVOLUCION, Clasificador.clasificar(nu, "Nu", "Recibiste un reembolso de $30.000 de Tienda Demo").tipo)
+        // Todavía no ha llegado: no suma ni resta.
+        assertEquals(OTRO, Clasificador.clasificar(nu, "Nu", "Tu devolución de $30.000 está en proceso").tipo)
+        assertTrue(Clasificador.esDevolucion(nu, "Devolución exitosa.", "Por $12.500"))
+        assertFalse(Clasificador.esDevolucion(nu, "Nu", "Enviaste $40.000 a Carlos"))
+    }
+
     @Test fun envioATerceroQuedaPorRevisar() {
         val r = c("Enviaste $40.000 a Carlos")
         assertEquals(OTRO, r.tipo); assertTrue(r.revisar)

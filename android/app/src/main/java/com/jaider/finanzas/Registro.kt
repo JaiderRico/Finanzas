@@ -37,16 +37,16 @@ object Registro {
 
         // Una compra con Billetera usando una tarjeta del banco genera dos avisos: se cuenta solo una vez.
         var original: Long? = null
-        if (r.monto != null && (r.tipo == Clasificador.COMPRA)) {
+        if (r.monto != null && (r.tipo == Clasificador.COMPRA || r.tipo == Clasificador.DEVOLUCION)) {
             val esWallet = paquete == Clasificador.PAQUETE_WALLET
             val otraApp = if (esWallet) "paquete<>?" else "paquete=?"
             db.rawQuery(
-                """SELECT id, comercio FROM movimientos m WHERE $otraApp AND monto=? AND tipo='compra'
+                """SELECT id, comercio FROM movimientos m WHERE $otraApp AND monto=? AND tipo=?
                    AND duplicado_de IS NULL AND prueba=? AND ABS(fecha-?)<CAST(? AS INTEGER)
                    AND NOT EXISTS(SELECT 1 FROM movimientos d WHERE d.duplicado_de=m.id)
                    ORDER BY ABS(fecha-?) LIMIT 1""",
                 arrayOf(
-                    Clasificador.PAQUETE_WALLET, r.monto.toString(), if (prueba) "1" else "0",
+                    Clasificador.PAQUETE_WALLET, r.monto.toString(), r.tipo, if (prueba) "1" else "0",
                     fecha.toString(), VENTANA_DOS_APPS.toString(), fecha.toString()
                 )
             ).use {

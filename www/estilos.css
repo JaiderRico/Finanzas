@@ -80,7 +80,7 @@ label > input, label > select, label > textarea { color:var(--texto); }
 .mov + .mov { border-top:1px solid var(--linea); }
 .circulo { width:40px; height:40px; border-radius:50%; display:grid; place-items:center; flex:none; }
 .circulo.compra { background:var(--gasto-suave); color:var(--gasto-texto); }
-.circulo.ingreso { background:var(--ingreso-suave); color:var(--ingreso); }
+.circulo.ingreso, .circulo.devolucion { background:var(--ingreso-suave); color:var(--ingreso); }
 .circulo.pago_tarjeta { background:var(--pago-suave); color:var(--pago-texto); }
 .circulo.transferencia_propia, .circulo.otro { background:var(--gris-suave); color:var(--suave); }
 .centro { flex:1; min-width:0; }

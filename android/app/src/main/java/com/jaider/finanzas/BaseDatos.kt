@@ -344,10 +344,10 @@ class BaseDatos private constructor(context: Context) : SQLiteOpenHelper(context
         return movimientos.length()
     }
 
-    /** Lo gastado en compras entre dos momentos. */
+    /** Lo gastado en compras entre dos momentos, menos lo que te devolvieron. */
     fun gastado(desde: Long, hasta: Long): Long =
         readableDatabase.rawQuery(
-            "SELECT IFNULL(SUM(monto),0) FROM movimientos WHERE tipo='compra' AND duplicado_de IS NULL AND prueba=0 AND fecha>=? AND fecha<?",
+            "SELECT MAX(0, IFNULL(SUM(CASE tipo WHEN 'compra' THEN monto ELSE -monto END),0)) FROM movimientos WHERE tipo IN ('compra','devolucion') AND duplicado_de IS NULL AND prueba=0 AND fecha>=? AND fecha<?",
             arrayOf(desde.toString(), hasta.toString())
         ).use { it.moveToFirst(); it.getLong(0) }
 
@@ -431,8 +431,23 @@ class BaseDatos private constructor(context: Context) : SQLiteOpenHelper(context
     fun reclasificarSiCambio(version: String) {
         if (ajuste("version_reglas") == version) return
         reclasificar()
+        rescatarDevoluciones()
         unirRepetidos()
         guardarAjuste("version_reglas", version)
+    }
+
+    /** Antes de la 1.20 una devolución solo podía quedar como «Otro», aunque la hubieras revisado a mano. */
+    private fun rescatarDevoluciones() {
+        val db = writableDatabase
+        db.rawQuery(
+            "SELECT id, paquete, titulo, texto FROM movimientos WHERE tipo='otro' AND corregido=1 AND duplicado_de IS NULL AND monto IS NOT NULL", null
+        ).use {
+            while (it.moveToNext()) {
+                if (!Clasificador.esDevolucion(it.getString(1), it.getString(2) ?: "", it.getString(3) ?: "")) continue
+                val v = ContentValues().apply { put("tipo", Clasificador.DEVOLUCION); put("motivo", "Devolución de una compra") }
+                db.update("movimientos", v, "id=?", arrayOf(it.getLong(0).toString()))
+            }
+        }
     }
 
     /** Arregla lo que quedó contado dos veces: Billetera + banco, y factura + aviso del banco. */
