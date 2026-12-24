@@ -82,7 +82,7 @@ label > input, label > select, label > textarea { color:var(--texto); }
 .circulo.compra { background:var(--gasto-suave); color:var(--gasto-texto); }
 .circulo.ingreso, .circulo.devolucion { background:var(--ingreso-suave); color:var(--ingreso); }
 .circulo.pago_tarjeta { background:var(--pago-suave); color:var(--pago-texto); }
-.circulo.transferencia_propia, .circulo.otro { background:var(--gris-suave); color:var(--suave); }
+.circulo.transferencia_propia, .circulo.notificacion, .circulo.otro { background:var(--gris-suave); color:var(--suave); }
 .centro { flex:1; min-width:0; }
 .nombre { display:block; font-size:17px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
 .centro small { display:block; }
@@ -94,6 +94,7 @@ label > input, label > select, label > textarea { color:var(--texto); }
 .monto.ingreso { background:none; }
 .monto.pago_tarjeta { color:var(--pago-texto); }
 .monto.transferencia_propia, .monto.repetido { color:var(--suave); font-weight:500; }
+.mov.aviso .nombre { color:var(--suave); font-weight:500; }
 
 .vacio { text-align:center; color:var(--suave); padding:20px 12px; }
 .vacio svg { width:96px; height:72px; display:block; margin:0 auto 10px; fill:none; stroke:var(--acento); stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }

@@ -8,6 +8,7 @@ const TIPOS = {
   ingreso: 'Ingreso',
   pago_tarjeta: 'Pago de tarjeta',
   devolucion: 'Devolución',
+  notificacion: 'Notificación (no suma ni resta)',
   otro: 'Otro'
 };
 const NU = 'com.nu.production';
@@ -87,9 +88,10 @@ function vacio(titulo, texto) {
   return caja;
 }
 
-const nombreDe = (m) => m.comercio || (m.tipo === 'pago_tarjeta' ? 'Abono a la tarjeta de crédito' : m.titulo || TIPOS[m.tipo]);
+const nombreDe = (m) => m.comercio || (m.tipo === 'pago_tarjeta' ? 'Abono a la tarjeta de crédito' : m.titulo || (m.tipo === 'notificacion' ? 'Notificación' : TIPOS[m.tipo]));
 
 function conSigno(m) {
+  if (m.tipo === 'notificacion') return '';
   if (m.monto == null) return '—';
   const valor = pesos.format(m.monto + (m.devuelto || 0));
   if (m.duplicado_de) return valor;
@@ -99,7 +101,7 @@ function conSigno(m) {
 }
 
 function fila(m, conMotivo) {
-  const b = el('button', 'mov');
+  const b = el('button', m.tipo === 'notificacion' ? 'mov aviso' : 'mov');
   b.type = 'button';
   const circulo = el('span', `circulo ${m.tipo}`);
   circulo.append(icono(m.tipo));
@@ -111,6 +113,7 @@ function fila(m, conMotivo) {
   const marcas = el('span', 'marcas');
   if (m.duplicado_de) marcas.append(el('span', 'etiqueta', 'Repetido: no suma'));
   else if (m.revisar) marcas.append(el('span', 'etiqueta revisar', 'Revisar'));
+  if (m.tipo === 'notificacion') marcas.append(el('span', 'etiqueta', 'Notificación: no suma'));
   if (m.tipo === 'transferencia_propia') marcas.append(el('span', 'etiqueta', 'Entre mis cuentas'));
   const suQuincena = m.tipo === 'ingreso' && Q.deCodigo(m.quincena);
   if (suQuincena) marcas.append(el('span', 'etiqueta pagado', `Quincena del ${suQuincena.q} ${new Date(suQuincena.anio, suQuincena.mes, 1).toLocaleDateString('es-CO', { month: 'short' }).replace('.', '')}`));
@@ -706,6 +709,7 @@ const FILTROS = {
   todo: () => true,
   compra: (m) => m.tipo === 'compra' && !m.duplicado_de,
   ingreso: (m) => m.tipo === 'ingreso' && !m.duplicado_de,
+  notificacion: (m) => m.tipo === 'notificacion',
   tarjeta: (m) => !m.duplicado_de && ((m.tipo === 'compra' && m.esCredito) || m.tipo === 'pago_tarjeta')
 };
 // Una pastilla por categoría con lo gastado en ella. Tocar la elegida la quita.
@@ -739,7 +743,7 @@ function pintarFiltrada() {
   const revisar = filtro === 'revisar';
   let lista = revisar ? datos.porRevisar : (texto ? todo : datos.lista).filter(FILTROS[filtro]);
   if (texto) lista = lista.filter((m) => Q.clave([m.comercio, m.titulo, m.nota, m.tipo === 'compra' ? rubroDeMov(m) : ''].join(' ')).includes(texto));
-  const conRubros = !revisar && filtro !== 'ingreso';
+  const conRubros = !revisar && filtro !== 'ingreso' && filtro !== 'notificacion';
   const grupos = conRubros ? Q.porRubro(lista, fijosConQ(), reglas()) : [];
   pintarFiltroRubros(grupos);
   const todoGastado = grupos.reduce((t, g) => t + g.total, 0);

@@ -53,6 +53,24 @@ class CambiosTest {
         assertTrue(falla("""{"id":"c","tipo":"deshacer","orden":"a"}""").isNotEmpty())
     }
 
+    @Test fun marcarComoNotificacion() {
+        val id = poner("compra", 5000, "Compraste ${"$"}5.000", "TIENDA X")
+        orden("""{"id":"a","tipo":"corregir","mov":$id,"montoVisto":5000,"clase":"notificacion"}""")
+        assertEquals("notificacion", base.movimiento(id)!!.getString("tipo"))
+        assertEquals(100000L, base.cuentas().saldos["nu"])   // sigue guardada, pero no resta
+        assertEquals(1, cuantos())
+    }
+
+    @Test fun rescataNotificacionesViejas() {
+        val aviso = poner("otro", 9900, "Recuerda tener ${"$"}9.900 para tu suscripción")
+        val envio = poner("otro", 4000, "Enviaste ${"$"}4.000 a Carlos")
+        base.writableDatabase.execSQL("UPDATE movimientos SET corregido=1")
+        base.reclasificarSiCambio("prueba")
+        assertEquals("notificacion", base.movimiento(aviso)!!.getString("tipo"))
+        assertEquals("otro", base.movimiento(envio)!!.getString("tipo"))
+        assertEquals(96000L, base.cuentas().saldos["nu"])
+    }
+
     @Test fun corregirCampos() {
         val id = poner("compra", 5000, "Compraste ${"$"}5.000", "TIENDA X")
         val r = orden("""{"id":"a","tipo":"corregir","mov":$id,"rubro":"hogar","nota":"Vasos","monto":6000}""")

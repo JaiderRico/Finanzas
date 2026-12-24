@@ -2,6 +2,7 @@ package com.jaider.finanzas
 
 import com.jaider.finanzas.Clasificador.COMPRA
 import com.jaider.finanzas.Clasificador.INGRESO
+import com.jaider.finanzas.Clasificador.NOTIFICACION
 import com.jaider.finanzas.Clasificador.OTRO
 import com.jaider.finanzas.Clasificador.PAGO_TARJETA
 import com.jaider.finanzas.Clasificador.PAQUETE_WALLET
@@ -29,7 +30,7 @@ class ClasificadorTest {
 
     @Test fun publicidadEnCeroNoEsCompra() {
         val r = c("Llévate un detalle en Tienda Demo. Cuota $0")
-        assertEquals(OTRO, r.tipo); assertFalse(r.revisar)
+        assertEquals(NOTIFICACION, r.tipo); assertFalse(r.revisar)
         assertEquals(COMPRA, c("Compraste $10 en Tienda Demo").tipo)
     }
 
@@ -50,17 +51,17 @@ class ClasificadorTest {
 
     @Test fun recordatorioNoEsPago() {
         val r = c("Recuerda que el pago de tu tarjeta por $430.000 vence mañana")
-        assertEquals(OTRO, r.tipo); assertFalse(r.revisar)
+        assertEquals(NOTIFICACION, r.tipo); assertFalse(r.revisar)
     }
 
     @Test fun promocionNoEsCompra() {
         val r = c("Te prestamos hasta $3.000.000 para tus compras")
-        assertEquals(OTRO, r.tipo); assertFalse(r.revisar)
+        assertEquals(NOTIFICACION, r.tipo); assertFalse(r.revisar)
     }
 
     @Test fun rechazada() {
         val r = c("Tu compra en Exito por $90.000 fue rechazada")
-        assertEquals(OTRO, r.tipo); assertFalse(r.revisar)
+        assertEquals(NOTIFICACION, r.tipo); assertFalse(r.revisar)
     }
 
     @Test fun cajitaEsPropia() {
@@ -87,9 +88,23 @@ class ClasificadorTest {
         assertEquals(Clasificador.DEVOLUCION, r.tipo); assertEquals(12500L, r.monto); assertFalse(r.revisar)
         assertEquals(Clasificador.DEVOLUCION, Clasificador.clasificar(nu, "Nu", "Recibiste un reembolso de $30.000 de Tienda Demo").tipo)
         // Todavía no ha llegado: no suma ni resta.
-        assertEquals(OTRO, Clasificador.clasificar(nu, "Nu", "Tu devolución de $30.000 está en proceso").tipo)
+        assertEquals(NOTIFICACION, Clasificador.clasificar(nu, "Nu", "Tu devolución de $30.000 está en proceso").tipo)
         assertTrue(Clasificador.esDevolucion(nu, "Devolución exitosa.", "Por $12.500"))
         assertFalse(Clasificador.esDevolucion(nu, "Nu", "Enviaste $40.000 a Carlos"))
+    }
+
+    @Test fun notificacionesDeLaApp() {
+        for (t in listOf("Se aproxima el cobro de tu suscripción. Recuerda tener $9.900 en tu tarjeta", "Conoce los descuentos de esta semana",
+            "Confirma tu pago en la app")) {
+            val r = c(t)
+            assertEquals(t, NOTIFICACION, r.tipo); assertFalse(r.revisar)
+        }
+        // Trae publicidad, pero la plata sí salió: no se puede esconder.
+        assertEquals(OTRO, c("Enviaste $40.000 a Carlos. Aprovecha y gana puntos").tipo)
+        assertEquals(COMPRA, c("Tu compra en TIENDA DEMO por $25.000 fue aprobada. Gana puntos").tipo)
+        assertTrue(Clasificador.esNotificacion(nu, "Nu", "Aprovecha esta oferta"))
+        assertEquals(0L, Saldo.efecto(NOTIFICACION, 9900, "Recuerda tener 9900", false))
+        assertEquals(0L, Saldo.efectoDeuda(NOTIFICACION, 9900, true))
     }
 
     @Test fun envioATerceroQuedaPorRevisar() {

@@ -484,6 +484,7 @@ class BaseDatos private constructor(context: Context) : SQLiteOpenHelper(context
         if (ajuste("version_reglas") == version) return
         reclasificar()
         rescatarDevoluciones()
+        rescatarNotificaciones()
         unirRepetidos()
         guardarAjuste("version_reglas", version)
     }
@@ -497,6 +498,20 @@ class BaseDatos private constructor(context: Context) : SQLiteOpenHelper(context
             while (it.moveToNext()) {
                 if (!Clasificador.esDevolucion(it.getString(1), it.getString(2) ?: "", it.getString(3) ?: "")) continue
                 val v = ContentValues().apply { put("tipo", Clasificador.DEVOLUCION); put("motivo", "Devolución de una compra") }
+                db.update("movimientos", v, "id=?", arrayOf(it.getLong(0).toString()))
+            }
+        }
+    }
+
+    /** Antes de la 1.23 la publicidad y los recordatorios solo podían quedar como «Otro», aunque los hubieras revisado a mano. */
+    private fun rescatarNotificaciones() {
+        val db = writableDatabase
+        db.rawQuery(
+            "SELECT id, paquete, titulo, texto FROM movimientos WHERE tipo='otro' AND corregido=1 AND duplicado_de IS NULL", null
+        ).use {
+            while (it.moveToNext()) {
+                if (!Clasificador.esNotificacion(it.getString(1), it.getString(2) ?: "", it.getString(3) ?: "")) continue
+                val v = ContentValues().apply { put("tipo", Clasificador.NOTIFICACION); put("revisar", 0) }
                 db.update("movimientos", v, "id=?", arrayOf(it.getLong(0).toString()))
             }
         }

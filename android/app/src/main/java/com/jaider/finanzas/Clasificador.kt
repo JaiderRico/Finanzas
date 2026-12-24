@@ -11,7 +11,9 @@ object Clasificador {
     const val OTRO = "otro"
     /** Te devolvieron una compra: baja lo que debes (crédito) o vuelve a la cuenta (débito). No es ingreso. */
     const val DEVOLUCION = "devolucion"
-    val TIPOS = listOf(COMPRA, TRANSFERENCIA_PROPIA, INGRESO, PAGO_TARJETA, DEVOLUCION, OTRO)
+    /** Publicidad, recordatorios y avisos de la app del banco: no entró ni salió plata. */
+    const val NOTIFICACION = "notificacion"
+    val TIPOS = listOf(COMPRA, TRANSFERENCIA_PROPIA, INGRESO, PAGO_TARJETA, DEVOLUCION, NOTIFICACION, OTRO)
 
     const val PAQUETE_WALLET = "com.google.android.apps.walletnfcrel"
 
@@ -144,21 +146,22 @@ object Clasificador {
         fun r(tipo: String, revisar: Boolean, motivo: String) =
             Resultado(tipo, monto, if (tipo == COMPRA) extraerComercio(paquete, titulo, texto) else null, revisar, motivo)
 
-        if (RECHAZADA.containsMatchIn(t)) return r(OTRO, false, "Transacción rechazada")
+        if (RECHAZADA.containsMatchIn(t)) return r(NOTIFICACION, false, "Transacción rechazada")
         if (monto == null) {
             val importante = COMPRA_CLARA.containsMatchIn(t) || PAGO_TC.containsMatchIn(t)
-            return r(OTRO, importante, if (importante) "No encontré el valor" else "Aviso sin valor")
+            return r(if (importante) OTRO else NOTIFICACION, importante, if (importante) "No encontré el valor" else "Aviso sin valor")
         }
         // "Llévate algo… Cuota $0" es publicidad: por cero pesos no pasó nada.
-        if (monto == 0L) return r(OTRO, false, "Aviso en cero")
+        if (monto == 0L) return r(NOTIFICACION, false, "Aviso en cero")
         if (DICE_DEVOLUCION.containsMatchIn(t)) {
-            return if (DEVOLUCION_EN_CAMINO.containsMatchIn(t)) r(OTRO, false, "Devolución en camino")
+            return if (DEVOLUCION_EN_CAMINO.containsMatchIn(t)) r(NOTIFICACION, false, "Devolución en camino")
             else r(DEVOLUCION, false, "Devolución de una compra")
         }
         val clara = COMPRA_CLARA.containsMatchIn(t)
         // "Paga tu tarjeta antes del..." es un recordatorio, no un pago.
         val recordatorio = !clara && RECORDATORIO_O_PROMO.containsMatchIn(t) && !t.contains("recibimos")
-        if (recordatorio) return r(OTRO, false, "Recordatorio o publicidad")
+        // Si además dice que enviaste plata, sí salió: sigue como «Otro» para que el saldo la reste.
+        if (recordatorio) return r(if (SALIDA.containsMatchIn(t)) OTRO else NOTIFICACION, false, "Recordatorio o publicidad")
         if (PAGO_TC.containsMatchIn(t) || (!esNu(paquete) && PAGO_A_NU.containsMatchIn(t)))
             return r(PAGO_TARJETA, false, "Pago de tarjeta")
         if (MOVIMIENTO_ENTRE_PROPIAS.containsMatchIn(t)) return r(TRANSFERENCIA_PROPIA, false, "Movimiento entre tus cuentas")
@@ -179,6 +182,10 @@ object Clasificador {
     /** Una devolución que quedó como «Otro» en una versión vieja, cuando no había otro tipo para ponerle. */
     fun esDevolucion(paquete: String, titulo: String, texto: String): Boolean =
         clasificar(paquete, titulo, texto).tipo == DEVOLUCION
+
+    /** Una notificación que quedó como «Otro» en una versión vieja, cuando no existía ese tipo. */
+    fun esNotificacion(paquete: String, titulo: String, texto: String): Boolean =
+        clasificar(paquete, titulo, texto).tipo == NOTIFICACION
 
     fun extraerComercio(paquete: String, titulo: String, texto: String): String? {
         val tituloLimpio = titulo.trim()
