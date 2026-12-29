@@ -229,3 +229,18 @@ test('una devolución se descuenta de su compra', () => {
   assert.strictEqual(Q.resumen({ lista: r, fijos: [], q: 15 }).gastado, 62500);
   assert.notStrictEqual(Q.rubroDe({ comercio: 'MERCADO PAGO*TIENDA', monto: 5 }, []).rubro, 'Supermercado');
 });
+
+test('un fijo marcado a mano queda pagado, también si se pagó antes', () => {
+  const fijos = [{ nombre: 'Curso', monto: 50000, q: [30] }];
+  const pago = { tipo: 'compra', monto: 70000, fecha: 0, fijo: 'Curso' };
+  assert.equal(Q.resumen({ lista: [pago], fijos, pasajes: 0, q: 30 }).fijos[0].estado, 'pagado');
+  const r = Q.resumen({ lista: [], antes: [pago], fijos, pasajes: 0, q: 30 });
+  assert.equal(r.faltaFijos, 0);
+  assert.equal(r.gastado, 0);
+});
+
+test('lo prestado no es gasto pero no queda libre', () => {
+  const r = Q.resumen({ lista: [{ tipo: 'ingreso', monto: 100000, fecha: 0 }, { tipo: 'prestamo', monto: 30000, fecha: 0 }], fijos: [], pasajes: 0, q: 15 });
+  assert.equal(r.gastado, 0);
+  assert.equal(r.libre, 70000);
+});

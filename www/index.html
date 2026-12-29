@@ -16,6 +16,8 @@
     <symbol id="i-transferencia_propia" viewBox="0 0 24 24"><path d="M4 8h15M15 4l4 4-4 4M20 16H5M9 12l-4 4 4 4"/></symbol>
     <symbol id="i-devolucion" viewBox="0 0 24 24"><path d="M9 7 4 12l5 5M4 12h11a5 5 0 0 1 5 5v1"/></symbol>
     <symbol id="i-notificacion" viewBox="0 0 24 24"><path d="M6 16v-5a6 6 0 0 1 12 0v5l1.500 2h-15L6 16zM10 21h4"/></symbol>
+    <symbol id="i-prestamo" viewBox="0 0 24 24"><path d="M7 17 17 7M9 7h8v8"/></symbol>
+    <symbol id="i-cobro_prestamo" viewBox="0 0 24 24"><path d="M17 7 7 17M15 17H7V9"/></symbol>
     <symbol id="i-otro" viewBox="0 0 24 24"><path d="M9 9a3 3 0 1 1 4.5 2.6c-1 .6-1.5 1.2-1.5 2.4M12 18h.01"/></symbol>
     <symbol id="i-lista" viewBox="0 0 24 24"><path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01"/></symbol>
     <symbol id="i-grafica" viewBox="0 0 24 24"><path d="M5 20V11M12 20V4M19 20v-6"/></symbol>
@@ -97,6 +99,12 @@
       </button>
 
       <div id="inicioHallazgos"></div>
+
+      <div id="tarjetaPrestamos" class="tarjeta" hidden>
+        <h2>Me deben</h2>
+        <p id="prestamosTotal" class="nota"></p>
+        <ul id="prestamos" class="porCuenta"></ul>
+      </div>
 
       <div class="tarjeta">
         <h2>Gastos pendientes</h2>
@@ -422,6 +430,9 @@
       <h2 id="edTitulo" tabindex="-1" autofocus>Corregir movimiento</h2>
       <pre id="edOriginal"></pre>
       <label>Tipo<select id="edTipo"></select></label>
+      <label id="edFijoFila">¿Es el pago de un gasto fijo?<select id="edFijo"></select></label>
+      <label id="edCobrarFila">¿Cuándo te pagan?<input id="edCobrar" type="date"></label>
+      <label id="edPrestamoFila">¿Cuál préstamo te pagaron?<select id="edPrestamo"></select></label>
       <label>Valor<input id="edMonto" type="number" inputmode="numeric" min="0" step="1"></label>
       <label id="edQuincenaFila">¿De cuál quincena es este ingreso?<select id="edQuincena"></select></label>
       <label>Comercio<input id="edComercio"></label>

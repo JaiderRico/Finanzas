@@ -68,4 +68,10 @@ class SaldoTest {
         assertEquals(0L, Saldo.efecto(Clasificador.OTRO, 500, "Recuerda pagar 500", false))
         assertEquals(0L, Saldo.efecto(Clasificador.TRANSFERENCIA_PROPIA, 500, "", false))
     }
+
+    @Test
+    fun prestamoSaleYVuelve() {
+        assertEquals(-10_000L, Saldo.efecto(Clasificador.PRESTAMO, 10_000, "Enviaste", false))
+        assertEquals(10_000L, Saldo.efecto(Clasificador.COBRO_PRESTAMO, 10_000, "Recibiste", false))
+    }
 }

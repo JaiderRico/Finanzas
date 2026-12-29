@@ -13,7 +13,11 @@ object Clasificador {
     const val DEVOLUCION = "devolucion"
     /** Publicidad, recordatorios y avisos de la app del banco: no entró ni salió plata. */
     const val NOTIFICACION = "notificacion"
-    val TIPOS = listOf(COMPRA, TRANSFERENCIA_PROPIA, INGRESO, PAGO_TARJETA, DEVOLUCION, NOTIFICACION, OTRO)
+    /** Plata que prestaste: sale de la cuenta pero no es gasto. */
+    const val PRESTAMO = "prestamo"
+    /** Te pagaron un préstamo: vuelve a la cuenta pero no es ingreso. */
+    const val COBRO_PRESTAMO = "cobro_prestamo"
+    val TIPOS = listOf(COMPRA, TRANSFERENCIA_PROPIA, INGRESO, PAGO_TARJETA, DEVOLUCION, PRESTAMO, COBRO_PRESTAMO, NOTIFICACION, OTRO)
 
     const val PAQUETE_WALLET = "com.google.android.apps.walletnfcrel"
 

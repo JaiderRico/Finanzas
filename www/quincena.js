@@ -150,6 +150,8 @@
     // El rubro de esa sola compra manda sobre todo lo demás.
     if (m.rubro_propio) return { rubro: nombreRubro(m.rubro_propio), fijo: -1, origen: 'propio' };
     const t = textoDe(m);
+    // Si dijiste de cuál gasto fijo es, no se adivina.
+    if (m.fijo) return { rubro: 'Gastos fijos', fijo: (fijos || []).findIndex((f) => normal(f.nombre) === normal(m.fijo)), origen: 'fijo' };
     const i = (fijos || []).findIndex((f) => clavesFijo(f).some((c) => t.includes(c)));
     if (i >= 0) return { rubro: 'Gastos fijos', fijo: i, origen: 'fijo' };
     // El banco a veces avisa con otro nombre: también vale si pagaste exactamente lo mismo.
@@ -245,8 +247,9 @@
   // Todo lo de la quincena, listo para pintar.
   // Las compras con tarjeta de crédito son gasto el día que compras; los pagos a la tarjeta no son gasto
   // (si lo fueran, esa compra se contaría dos veces).
-  function resumen({ lista, fijos, pasajes, q, reglas }) {
+  function resumen({ lista, antes, fijos, pasajes, q, reglas }) {
     lista = lista || [];
+    const otra = q === 15 ? 30 : 15;
     fijos = (fijos || []).filter((f) => (f.q || []).includes(q));
     const compras = lista.filter(esCompra);
     const llego = suma(lista.filter((m) => m.tipo === 'ingreso' && cuenta(m) && m.monto > 0));
@@ -262,6 +265,15 @@
       g.total += m.monto;
       g.movs.push({ ...m, rubro: r.rubro, fijoNombre: r.fijo >= 0 ? fijos[r.fijo].nombre : '', items: leerNota(m.nota).items });
     }
+    // Un fijo de esta quincena que pagaste por adelantado en la anterior (marcado a mano) ya no se debe.
+    fijos.forEach((f, i) => {
+      if (f.q.includes(otra)) return;
+      pagado[i] += suma((antes || []).filter((m) => esCompra(m) && normal(m.fijo) === normal(f.nombre)));
+    });
+    const elegidos = new Set([...compras, ...(antes || []).filter(esCompra)].map((m) => normal(m.fijo)).filter(Boolean));
+    const de = (tipo) => suma(lista.filter((m) => m.tipo === tipo && cuenta(m) && m.monto > 0));
+    // Lo prestado no es gasto, pero mientras no te lo paguen no lo tienes.
+    const prestado = de('prestamo') - de('cobro_prestamo');
     const gastado = suma(compras);
     const orden = [...rubros.values()].sort((a, b) => (a.nombre === 'Otros') - (b.nombre === 'Otros') || b.total - a.total);
     for (const r of orden) r.movs.sort((a, b) => b.monto - a.monto);
@@ -275,7 +287,7 @@
     const porFecha = (l) => l.sort((a, b) => b.fecha - a.fecha);
 
     const estadoFijos = fijos.map((f, i) => {
-      const estado = estadoFijo(f.monto, pagado[i]);
+      const estado = pagado[i] && elegidos.has(normal(f.nombre)) ? 'pagado' : estadoFijo(f.monto, pagado[i]);
       return { nombre: f.nombre, monto: f.monto, pagado: pagado[i], estado, listo: estado === 'pagado' };
     });
     const faltaFijos = suma(estadoFijos.filter((f) => f.estado === 'falta'));
@@ -286,7 +298,8 @@
     return {
       llego, gastado, rubros: orden, fijos: estadoFijos, faltaFijos,
       pasajes: faltaPasajes, pasajesEstimado: estimado, recargado,
-      libre: llego - gastado - faltaFijos - faltaPasajes,
+      prestado,
+      libre: llego - gastado - faltaFijos - faltaPasajes - prestado,
       tarjeta: { compras: porFecha(conTarjeta), comprado: suma(conTarjeta), pagos: porFecha(pagos), pagado: suma(pagos) },
       debito: { movs: porFecha(debito), total: suma(debito) },
       efectivo: { movs: porFecha(efectivo), total: suma(efectivo) }

@@ -58,7 +58,7 @@ object Saldo {
 
     /** La deuda sube con las compras a crédito y baja con los pagos de la tarjeta y las devoluciones. */
     fun efectoDeuda(tipo: String, monto: Long, credito: Boolean): Long = when {
-        tipo == Clasificador.COMPRA && credito -> monto
+        (tipo == Clasificador.COMPRA || tipo == Clasificador.PRESTAMO) && credito -> monto
         tipo == Clasificador.PAGO_TARJETA -> -monto
         tipo == Clasificador.DEVOLUCION && credito -> -monto
         else -> 0
@@ -79,6 +79,8 @@ object Saldo {
             Clasificador.INGRESO -> monto
             Clasificador.COMPRA -> if (credito) 0 else -monto
             Clasificador.PAGO_TARJETA -> -monto
+            Clasificador.PRESTAMO -> if (credito) 0 else -monto
+            Clasificador.COBRO_PRESTAMO -> monto
             Clasificador.DEVOLUCION -> if (credito) 0 else monto
             Clasificador.OTRO -> {
                 val t = Clasificador.normalizar(texto)

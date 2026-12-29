@@ -31,7 +31,7 @@ function situacion() {
   const fijos = fijosConQ();
   const pasajes = pasajesQuincena(datos.transporte || {});
   const plan = datos.plan || {};
-  const res = Q.resumen({ lista: Q.movimientosDe(todo, q), fijos, pasajes, q: q.q, reglas: reglas() });
+  const res = Q.resumen({ lista: Q.movimientosDe(todo, q), antes: Q.movimientosDe(todo, Q.mover(q, -1)), fijos, pasajes, q: q.q, reglas: reglas() });
   const faltan = res.fijos.filter((f) => f.estado === 'falta');
   const calendario = Q.quincenaDe(hoy);
   if (!Q.igual(q, calendario)) {

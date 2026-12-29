@@ -82,6 +82,8 @@ label > input, label > select, label > textarea { color:var(--texto); }
 .circulo.compra { background:var(--gasto-suave); color:var(--gasto-texto); }
 .circulo.ingreso, .circulo.devolucion { background:var(--ingreso-suave); color:var(--ingreso); }
 .circulo.pago_tarjeta { background:var(--pago-suave); color:var(--pago-texto); }
+.circulo.cobro_prestamo { background:var(--ingreso-suave); color:var(--ingreso); }
+.circulo.prestamo,
 .circulo.transferencia_propia, .circulo.notificacion, .circulo.otro { background:var(--gris-suave); color:var(--suave); }
 .centro { flex:1; min-width:0; }
 .nombre { display:block; font-size:17px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }

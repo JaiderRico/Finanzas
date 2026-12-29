@@ -8,6 +8,8 @@ const TIPOS = {
   ingreso: 'Ingreso',
   pago_tarjeta: 'Pago de tarjeta',
   devolucion: 'Devolución',
+  prestamo: 'Préstamo (presté plata)',
+  cobro_prestamo: 'Me pagaron un préstamo',
   notificacion: 'Notificación (no suma ni resta)',
   otro: 'Otro'
 };
@@ -95,9 +97,43 @@ function conSigno(m) {
   if (m.monto == null) return '—';
   const valor = pesos.format(m.monto + (m.devuelto || 0));
   if (m.duplicado_de) return valor;
-  if (m.tipo === 'ingreso' || m.tipo === 'devolucion') return `+${valor}`;
-  if (m.tipo === 'compra') return `−${valor}`;
+  if (m.tipo === 'ingreso' || m.tipo === 'devolucion' || m.tipo === 'cobro_prestamo') return `+${valor}`;
+  if (m.tipo === 'compra' || m.tipo === 'prestamo') return `−${valor}`;
   return valor;
+}
+
+// '2026-03-05' → '5 de mar'
+const diaDe = (t) => new Date(`${t}T12:00`).toLocaleDateString('es-CO', { day: 'numeric', month: 'short' }).replace('.', '');
+
+const faltaDe = (p) => p.monto - (p.cobrado || 0);
+
+function pintarPrestamos() {
+  const lista = (datos.prestamos || []).filter((p) => faltaDe(p) > 0);
+  $('tarjetaPrestamos').hidden = !lista.length;
+  $('prestamosTotal').textContent = `Te deben ${pesos.format(lista.reduce((t, p) => t + faltaDe(p), 0))}. No cuenta como gasto.`;
+  $('prestamos').replaceChildren(...lista.map((p) => {
+    const li = el('li');
+    const boton = el('button', 'sec', 'Me pagó en efectivo');
+    boton.type = 'button';
+    boton.onclick = async () => {
+      if (!confirm(`¿Te pagaron ${pesos.format(faltaDe(p))} en efectivo?`)) return;
+      await llamar('cobrarEfectivo', { id: p.id });
+      cargar();
+    };
+    const texto = el('span', '', p.comercio || p.nota || 'Préstamo');
+    texto.append(el('br'), el('small', '', [pesos.format(faltaDe(p)), p.cobrar && `me pagan el ${diaDe(p.cobrar)}`].filter(Boolean).join(' · ')));
+    li.append(texto, boton);
+    return li;
+  }));
+}
+
+// Muestra en el editor solo lo que aplica al tipo elegido.
+function filasDelTipo() {
+  const t = $('edTipo').value;
+  $('edFijoFila').hidden = !(datos.fijos || []).length || (t !== 'compra' && t !== 'otro');
+  $('edCobrarFila').hidden = t !== 'prestamo';
+  $('edPrestamoFila').hidden = t !== 'cobro_prestamo';
+  $('edQuincenaFila').hidden = t !== 'ingreso';
 }
 
 function fila(m, conMotivo) {
@@ -121,6 +157,9 @@ function fila(m, conMotivo) {
   if (m.devuelto) marcas.append(el('span', 'etiqueta pagado', m.monto ? `Te devolvieron ${pesos.format(m.devuelto)}` : 'Te la devolvieron'));
   if (m.tipo === 'devolucion' && !m.duplicado_de) marcas.append(el('span', 'etiqueta pagado', m.esCredito ? 'Baja tu tarjeta' : 'Vuelve a tu cuenta'));
   if (m.tipo === 'pago_tarjeta' && !m.duplicado_de) marcas.append(el('span', 'etiqueta credito', 'No es gasto'));
+  if (m.fijo) marcas.append(el('span', 'etiqueta pagado', `Gasto fijo: ${m.fijo}`));
+  if (m.tipo === 'prestamo') marcas.append(el('span', 'etiqueta', m.cobrar ? `Préstamo · me pagan el ${diaDe(m.cobrar)}` : 'Préstamo'));
+  if (m.tipo === 'cobro_prestamo') marcas.append(el('span', 'etiqueta pagado', 'Me pagaron un préstamo'));
   if (m.prueba) marcas.append(el('span', 'etiqueta', 'Prueba'));
   if (marcas.childNodes.length) centro.append(marcas);
   if (conMotivo && m.motivo) centro.append(el('small', '', m.motivo));
@@ -547,7 +586,7 @@ function pintarQuincena() {
   const r = { ...datos, lista: Q.movimientosDe(todo, pedida) };
   const fijos = (r.fijos || []).map((f) => ({ ...f, q: quincenasDe(f) }));
   const t = r.transporte || {};
-  const res = Q.resumen({ lista: r.lista, fijos, pasajes: pasajesQuincena(t), q: pedida.q, reglas: r.rubros || [] });
+  const res = Q.resumen({ lista: r.lista, antes: Q.movimientosDe(todo, Q.mover(pedida, -1)), fijos, pasajes: pasajesQuincena(t), q: pedida.q, reglas: r.rubros || [] });
   $('qNombre').textContent = capital(nombreQuincena(pedida));
   $('qFechas').textContent = `Del ${fechaCorta(desde)} al ${fechaCorta(new Date(hasta.getTime() - 864e5))}`;
   const esVigente = Q.igual(pedida, Q.vigente(todo, new Date()));
@@ -564,7 +603,7 @@ function pintarQuincena() {
   if (res.debito.total + res.efectivo.total) partesGasto.push(`${pesos.format(res.debito.total + res.efectivo.total)} con débito y efectivo`);
   if (res.tarjeta.comprado) partesGasto.push(`${pesos.format(res.tarjeta.comprado)} con la tarjeta`);
   $('qNota').textContent = res.llego
-    ? `${pesos.format(res.llego)} que llegó − ${pesos.format(res.gastado)} gastado${partesGasto.length > 1 ? ` (${partesGasto.join(' y ')})` : ''} − ${pesos.format(res.faltaFijos)} de fijos sin pagar − ${pesos.format(res.pasajes)} de pasajes por recargar.${res.tarjeta.pagado ? ' Los abonos a la tarjeta no se restan.' : ''}`
+    ? `${pesos.format(res.llego)} que llegó − ${pesos.format(res.gastado)} gastado${partesGasto.length > 1 ? ` (${partesGasto.join(' y ')})` : ''} − ${pesos.format(res.faltaFijos)} de fijos sin pagar − ${pesos.format(res.pasajes)} de pasajes por recargar.${res.prestado > 0 ? ` También se restan ${pesos.format(res.prestado)} que prestaste.` : res.prestado < 0 ? ` Se suman ${pesos.format(-res.prestado)} que te pagaron.` : ''}${res.tarjeta.pagado ? ' Los abonos a la tarjeta no se restan.' : ''}`
     : 'Todavía no hay ingresos en esta quincena. Cuando te llegue la plata, se resta de ahí.';
   pintarBloques(res, r);
 
@@ -688,6 +727,7 @@ async function cargar() {
   }));
   pintarTarjetas();
   pintarPendientes();
+  pintarPrestamos();
   pintarFijos();
   pintarSugeridos();
   pintarRubrosNuevos();
@@ -804,7 +844,14 @@ function editar(m) {
   $('edMonto').value = m.monto == null ? '' : m.monto + (m.devuelto || 0);
   $('edComercio').value = m.comercio || '';
   $('edNota').value = m.nota || '';
-  $('edQuincenaFila').hidden = m.tipo !== 'ingreso';
+  $('edFijo').replaceChildren(new Option('No', ''), ...(datos.fijos || []).map((f) => new Option(`${f.nombre} · ${pesos.format(f.monto)}`, f.nombre)));
+  $('edFijo').value = m.fijo || '';
+  $('edCobrar').value = m.cobrar || '';
+  const deben = (datos.prestamos || []).filter((p) => faltaDe(p) > 0 || p.id === m.prestamo);
+  $('edPrestamo').replaceChildren(new Option('Sin enlazar', ''),
+    ...deben.map((p) => new Option(`${p.comercio || p.nota || 'Préstamo'} · ${pesos.format(p.monto)}`, p.id)));
+  $('edPrestamo').value = m.prestamo || '';
+  filasDelTipo();
   opcionesQuincena($('edQuincena'), m);
   $('edNoDup').checked = false;
   const pend = datos.pendientes || [];
@@ -959,7 +1006,9 @@ async function iniciar() {
     $('nuevo').showModal();
   };
   $('nuTipo').onchange = () => { $('nuQuincenaFila').hidden = $('nuTipo').value !== 'ingreso'; };
-  $('edTipo').onchange = () => { $('edQuincenaFila').hidden = $('edTipo').value !== 'ingreso'; };
+  $('edTipo').onchange = filasDelTipo;
+  // Elegir un gasto fijo ya dice que fue una compra.
+  $('edFijo').onchange = () => { if ($('edFijo').value) $('edTipo').value = 'compra'; filasDelTipo(); };
   $('nuCancelar').onclick = () => $('nuevo').close();
   $('nuGuardar').onclick = async () => {
     await llamar('agregar', {
@@ -1122,6 +1171,9 @@ async function iniciar() {
       comercio: $('edComercio').value.trim(),
       nota: $('edNota').value.trim(),
       noDuplicado: $('edNoDup').checked,
+      fijo: $('edTipo').value === 'compra' ? $('edFijo').value : '',
+      cobrar: $('edTipo').value === 'prestamo' ? $('edCobrar').value : '',
+      prestamo: $('edTipo').value === 'cobro_prestamo' ? Number($('edPrestamo').value) || 0 : 0,
       pendiente: Number($('edPendiente').value) || 0,
       rubroPropio: $('edTipo').value === 'compra' ? $('edPropio').value : '',
       // Solo se guarda si la cambiaste; si no, se sigue deduciendo del aviso.

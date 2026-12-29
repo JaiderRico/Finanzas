@@ -89,6 +89,9 @@ object Cambios {
             require(monto > 0) { "El valor debe ser mayor que cero" }
             v.put("monto", monto)
         }
+        texto("fijo", "fijo")
+        texto("cobrar", "cobrar")
+        if (cmd.has("prestamo")) if (cmd.isNull("prestamo")) v.putNull("prestamo") else v.put("prestamo", cmd.getLong("prestamo"))
         if (cmd.has("credito")) v.put("credito", if (cmd.getBoolean("credito")) 1 else 0)
         if (cmd.has("fecha")) v.put("fecha", fecha(cmd.getString("fecha").trim()))
         if (cmd.has("quincena")) v.put("quincena", Fijos.marca(cmd.optString("quincena")))

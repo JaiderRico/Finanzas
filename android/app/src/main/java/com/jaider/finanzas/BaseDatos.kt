@@ -8,7 +8,7 @@ import android.database.sqlite.SQLiteOpenHelper
 import org.json.JSONArray
 import org.json.JSONObject
 
-class BaseDatos private constructor(context: Context) : SQLiteOpenHelper(context, "finanzas.db", null, 4) {
+class BaseDatos private constructor(context: Context) : SQLiteOpenHelper(context, "finanzas.db", null, 5) {
 
     companion object {
         @Volatile
@@ -37,6 +37,9 @@ class BaseDatos private constructor(context: Context) : SQLiteOpenHelper(context
                 credito INTEGER,
                 quincena TEXT,
                 rubro_propio TEXT,
+                fijo TEXT,
+                cobrar TEXT,
+                prestamo INTEGER,
                 huella TEXT NOT NULL UNIQUE)"""
         )
         db.execSQL("CREATE INDEX idx_mov_fecha ON movimientos(fecha)")
@@ -50,6 +53,13 @@ class BaseDatos private constructor(context: Context) : SQLiteOpenHelper(context
         if (anterior < 3) db.execSQL("ALTER TABLE movimientos ADD COLUMN quincena TEXT")
         // rubro_propio: el rubro de esa sola compra; null = el del comercio.
         if (anterior < 4) db.execSQL("ALTER TABLE movimientos ADD COLUMN rubro_propio TEXT")
+        // fijo: gasto fijo que pagaste con ese movimiento. cobrar: cuándo te pagan un préstamo (AAAA-MM-DD).
+        // prestamo: en un cobro, el id del préstamo que te pagaron.
+        if (anterior < 5) {
+            db.execSQL("ALTER TABLE movimientos ADD COLUMN fijo TEXT")
+            db.execSQL("ALTER TABLE movimientos ADD COLUMN cobrar TEXT")
+            db.execSQL("ALTER TABLE movimientos ADD COLUMN prestamo INTEGER")
+        }
     }
 
     fun ajuste(clave: String): String? =
@@ -272,7 +282,7 @@ class BaseDatos private constructor(context: Context) : SQLiteOpenHelper(context
         val conocidos = (0 until lista.length()).map { lista.getJSONObject(it).getString("nombre").lowercase() }
         val pagos = mutableListOf<Fijos.Pago>()
         readableDatabase.rawQuery(
-            "SELECT comercio, monto, fecha FROM movimientos WHERE tipo='compra' AND comercio IS NOT NULL AND monto>0 " +
+            "SELECT comercio, monto, fecha FROM movimientos WHERE tipo='compra' AND fijo IS NULL AND comercio IS NOT NULL AND monto>0 " +
                 "AND duplicado_de IS NULL AND prueba=0 AND fecha>? ORDER BY fecha",
             arrayOf((System.currentTimeMillis() - 150L * 24 * 60 * 60_000).toString())
         ).use { while (it.moveToNext()) pagos += Fijos.Pago(it.getString(0), it.getLong(1), it.getLong(2)) }
@@ -349,6 +359,31 @@ class BaseDatos private constructor(context: Context) : SQLiteOpenHelper(context
             if (tipo == Clasificador.INGRESO) put("quincena", quincena)
         }
         writableDatabase.insert("movimientos", null, v)
+    }
+
+    /** Los préstamos con lo que ya te han pagado de cada uno, sin importar de cuándo sean. */
+    fun prestamos(): JSONArray =
+        readableDatabase.rawQuery(
+            "SELECT p.*, IFNULL((SELECT SUM(c.monto) FROM movimientos c WHERE c.tipo='cobro_prestamo' AND c.prestamo=p.id " +
+                "AND c.duplicado_de IS NULL),0) AS cobrado FROM movimientos p " +
+                "WHERE p.tipo='prestamo' AND p.monto>0 AND p.duplicado_de IS NULL AND p.prueba=0 ORDER BY p.fecha", null
+        ).use { aJson(it) }
+
+    /** Te pagaron en efectivo lo que faltaba de un préstamo. */
+    fun cobrarEnEfectivo(id: Long): Boolean {
+        val lista = prestamos()
+        val p = (0 until lista.length()).map { lista.getJSONObject(it) }.firstOrNull { it.getLong("id") == id } ?: return false
+        val falta = p.getLong("monto") - p.getLong("cobrado")
+        if (falta <= 0) return false
+        val ahora = System.currentTimeMillis()
+        val nombre = if (p.isNull("comercio")) "Me pagaron un préstamo" else p.getString("comercio")
+        val v = ContentValues().apply {
+            put("paquete", "manual"); put("titulo", nombre); put("texto", "Anotado a mano")
+            put("fecha", ahora); put("monto", falta); put("tipo", Clasificador.COBRO_PRESTAMO); put("comercio", nombre)
+            put("corregido", 1); put("credito", 0); put("prestamo", id); put("huella", "cobro|$ahora|$id")
+        }
+        writableDatabase.insert("movimientos", null, v)
+        return true
     }
 
     /** Dice de cuál quincena es un ingreso («no» = de ninguna, null = sin marcar). */

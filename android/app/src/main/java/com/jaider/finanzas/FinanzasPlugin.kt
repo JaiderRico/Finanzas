@@ -282,6 +282,7 @@ class FinanzasPlugin : Plugin() {
                 base.tarjetasNuevas().forEach { (n, aviso) -> a.put(JSObject().put("numero", n).put("aviso", aviso)) }
             })
             put("pendientes", base.pendientes())
+            put("prestamos", base.prestamos())
             put("fijos", base.fijos())
             put("fijosSugeridos", JSArray().also { a ->
                 base.fijosSugeridos().forEach { s ->
@@ -312,11 +313,23 @@ class FinanzasPlugin : Plugin() {
             put("corregido", 1)
             if (call.getBoolean("noDuplicado", false) == true) putNull("duplicado_de")
             call.getBoolean("credito")?.let { put("credito", if (it) 1 else 0) }
+            // Cada dato va solo con su tipo; si cambias el tipo, se limpia.
+            put("fijo", if (tipo == Clasificador.COMPRA) call.getString("fijo")?.ifBlank { null } else null)
+            put("cobrar", if (tipo == Clasificador.PRESTAMO) call.getString("cobrar")?.ifBlank { null } else null)
+            val prestado = call.data.optLong("prestamo", 0)
+            if (tipo == Clasificador.COBRO_PRESTAMO && prestado > 0) put("prestamo", prestado) else putNull("prestamo")
             if (call.data.has("rubroPropio")) put("rubro_propio", Rubros.nombre(call.getString("rubroPropio").orEmpty()).ifEmpty { null })
         }
         base.writableDatabase.update("movimientos", v, "id=?", arrayOf(id.toString()))
         // Si este movimiento era el pago de un gasto pendiente, ese pendiente se cierra.
         call.data.optLong("pendiente", 0).takeIf { it > 0 }?.let { base.quitarPendiente(it) }
+        call.resolve()
+        Nube.pronto(context)
+    }
+
+    @PluginMethod
+    fun cobrarEfectivo(call: PluginCall) {
+        if (!base.cobrarEnEfectivo(call.data.optLong("id", -1))) return call.reject("Ese préstamo ya está pago")
         call.resolve()
         Nube.pronto(context)
     }
